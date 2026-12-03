@@ -9,7 +9,7 @@
 - Version: v3.2
 
 ## Change Log
-- 2026-12-03 | v3.2 | Documented version reporting for installed full and MCP-only wheels. Corrected search ordering, result limits, tool responses, and index access guidance.
+- 2026-12-03 | v3.2 | Documented embedded version reporting for full and MCP-only wheels. Corrected search ordering, result limits, tool responses, and index access guidance.
 - 2026-10-04 | v3.1 | Linked the canonical machine-readable keyword and vector index schema contract.
 - 2026-08-15 | v3.0 | Consolidated packaged-version harness instructions in the dedicated harness testing guide and kept this reference as a cross-link.
 - 2026-08-02 | v2.3 | Added the packaged-wheel MCP version comparison harness, its safe configuration, fixtures, diagnostics, and CI usage.
@@ -62,7 +62,7 @@ python -m src.main
 
 ### Tool Behavior
 - `get_sites` lists each configured site and counts pages in its SQLite index.
-- `get_version` returns the MCP server name and package version for runtime checks. In a source checkout the version comes from `pyproject.toml`. An installed full or MCP-only wheel reads the distribution metadata alongside the imported package.
+- `get_version` returns the MCP server name and package version for runtime checks. Both `get_version` and `docmcp-server --version` use the version embedded when the full or MCP-only wheel was built. Source checkouts read the version from `pyproject.toml`.
 - Tool calls that accept a site name match it case-insensitively.
 - `list_pages` returns a Markdown list with the index path, page titles, URLs, and last crawled timestamps. An unknown site or empty index returns a plain-text message.
 - `search_docs` uses the site-level `search_engine` setting to choose keyword-only, vector-only, or hybrid search while preserving the current JSON response contract.

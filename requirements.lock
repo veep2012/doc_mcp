@@ -71,7 +71,7 @@ rpds-py==2026.6.3
 setuptools==84.1.0
 six==1.17.0
 sortedcontainers==2.4.0
-soupsieve==2.9.2
+soupsieve==4.1.4
 sqlite-vec==0.1.9
 sse-starlette==3.4.8
 starlette==1.6.0

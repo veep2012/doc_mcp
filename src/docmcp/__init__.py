@@ -35,6 +35,13 @@ def _read_version_from_pyproject() -> str:
 def _load_version() -> str:
     """Resolve the package version for source checkouts and installed wheels."""
     try:
+        from ._version import VERSION
+    except ModuleNotFoundError:
+        pass
+    else:
+        return VERSION
+
+    try:
         return _read_version_from_pyproject()
     except (FileNotFoundError, RuntimeError):
         pass

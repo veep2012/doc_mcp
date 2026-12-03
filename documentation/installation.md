@@ -9,7 +9,7 @@
 - Version: v1.9
 
 ## Change Log
-- 2026-12-03 | v1.9 | Added MCP-only wheel installation and clarified virtual environment selection and installed commands.
+- 2026-12-03 | v1.9 | Added MCP-only wheel installation and clarified virtual environment selection, installed commands, and the development lockfile's Python requirement.
 - 2026-07-05 | v1.8 | Replaced the Playwright Chromium setup command with the dependency-installing `--with-deps chromium` form in the local and installed setup flows.
 - 2026-05-20 | v1.7 | Aligned source-tree and installed command guidance with the current CLI wrappers and version/help behavior.
 - 2026-04-27 | v1.6 | Clarified optional Make setup, Playwright installation, and optional editable install for source-tree development.
@@ -30,7 +30,7 @@ Provide the shortest path to a working local environment for `doc-mcp`, includin
 
 ## Design / Behavior
 ### Prerequisites
-- Python 3.11 or newer
+- Python 3.11 or newer. The development setup uses a locked Soup Sieve release that requires Python 3.11.5 or newer.
 - GNU Make, optional but recommended for the fastest setup path
 - A Playwright browser installation for each engine configured by a site (Chromium by default)
 

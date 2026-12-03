@@ -2948,17 +2948,17 @@ def test_crawl_site_headful_preserves_query_start_url_and_indexes_query_links(
 
 # TS-TF-024 in documentation/test_scenarios/testing_framework_test_scenarios.md
 @pytest.mark.parametrize(
-    ("seed_path", "directory", "outside_path"),
+    ("seed_path", "directory", "outside_path", "landing_path"),
     [
-        ("/manual/welcome.html?lang=en", "/manual", "/manual-old/home.html"),
-        ("/manual/", "/manual", "/other/home.html"),
-        ("/manual.v1/", "/manual.v1", "/other/home.html"),
-        ("/manual/v1.2", "/manual/v1.2", "/manual/v2/home.html"),
+        ("/manual/welcome.html?lang=en", "/manual", "/manual-old/home.html", "/manual/"),
+        ("/manual/", "/manual", "/other/home.html", None),
+        ("/manual.v1/", "/manual.v1", "/other/home.html", None),
+        ("/manual/v1.2", "/manual/v1.2", "/manual/v2/home.html", None),
     ],
     ids=["file-seed", "directory-seed", "dotted-directory-seed", "versioned-directory-seed"],
 )
 def test_crawl_and_targeted_reindex_respect_seed_scope(
-    monkeypatch, tmp_path, seed_path, directory, outside_path
+    monkeypatch, tmp_path, seed_path, directory, outside_path, landing_path
 ):
     origin = "https://example.test"
     start_url = origin + seed_path
@@ -2970,7 +2970,12 @@ def test_crawl_and_targeted_reindex_respect_seed_scope(
         f"{origin}{directory}/unlisted.html",
         f"{origin}{directory}/private.html",
     ]
-    links = [sibling, *rejected]
+    eligible_links = [sibling]
+    eligible_urls = [sibling]
+    if landing_path:
+        eligible_links.append(origin + landing_path)
+        eligible_urls.append(origin + landing_path.rstrip("/"))
+    links = [*eligible_links, *rejected]
     visited = []
 
     class FixturePage:
@@ -3008,24 +3013,29 @@ def test_crawl_and_targeted_reindex_respect_seed_scope(
             "start_url": start_url,
             "max_depth": 1,
             "delay_seconds": 0,
-            "allow_patterns": ["*/home.html", "*/private.html"],
+            "allow_patterns": ["*/home.html", "*/private.html", origin + directory],
             "deny_patterns": ["*/private.html"],
         },
     }
     assert asyncio.run(crawl_cli.crawl_site_headful(site, headless=True))
-    assert visited == [seed_request, sibling]
-    assert get_page(site["index_file"], seed_request) is not None
-    assert get_page(site["index_file"], sibling) is not None
+    assert visited == [seed_request, *eligible_urls]
+    for url in visited:
+        assert get_page(site["index_file"], url) is not None
 
     visited.clear()
     site = {**site, "index_file": str(tmp_path / "reindex.db")}
     results = asyncio.run(crawl_cli.reindex_selected_pages(site, links, headless=True))
 
-    assert visited == [sibling]
-    assert get_page(site["index_file"], sibling) is not None
-    assert results[0]["outcome"] == "indexed"
-    assert [result["url"] for result in results[1:]] == rejected
-    assert {(result["outcome"], result["reason_code"]) for result in results[1:]} == {
+    assert visited == eligible_urls
+    for url in visited:
+        assert get_page(site["index_file"], url) is not None
+    indexed = results[: len(eligible_urls)]
+    skipped = results[len(eligible_urls) :]
+    assert [(result["url"], result["outcome"]) for result in indexed] == [
+        (url, "indexed") for url in eligible_urls
+    ]
+    assert [result["url"] for result in skipped] == rejected
+    assert {(result["outcome"], result["reason_code"]) for result in skipped} == {
         ("skipped", "out_of_scope")
     }
 

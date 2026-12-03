@@ -420,9 +420,11 @@ def _disallowed_reason(
         return f"host '{pu.netloc}' is outside start host '{ps.netloc}'"
     start_path = ps.path.rstrip("/") or "/"
     extension = PurePosixPath(start_path).suffix.lower()
-    if not ps.path.endswith("/") and extension in _DOCUMENT_SEED_EXTENSIONS:
+    file_seed = not ps.path.endswith("/") and extension in _DOCUMENT_SEED_EXTENSIONS
+    if file_seed:
         start_path = start_path.rpartition("/")[0] + "/"
-    if not pu.path.startswith(start_path):
+    is_parent_landing = file_seed and pu.path == start_path.rstrip("/")
+    if not (is_parent_landing or pu.path.startswith(start_path)):
         return f"path '{pu.path or '/'}' is outside start path '{start_path}'"
     for pat in deny_patterns:
         if fnmatch(url, pat):
