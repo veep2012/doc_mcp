@@ -149,8 +149,14 @@ def test_build_mcp_wheel_rewrites_real_repository_wheel(tmp_path: Path):
         assert f"doc_mcp_no_crawler-{version}.dist-info/RECORD" in names
         metadata = archive.read(metadata_name).decode()
     assert "Name: doc-mcp-no-crawler\n" in metadata
-    assert "Requires-Dist: mcp==1.28.1\n" in metadata
-    assert "Requires-Dist: playwright" not in metadata
+    expected_dependencies = [
+        f"Requires-Dist: {pin}"
+        for line in requirements.read_text(encoding="utf-8").splitlines()
+        if (pin := line.partition("#")[0].strip())
+    ]
+    assert [
+        line for line in metadata.splitlines() if line.startswith("Requires-Dist: ")
+    ] == expected_dependencies
 
     subprocess.run(
         [
