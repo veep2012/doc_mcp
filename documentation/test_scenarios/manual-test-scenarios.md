@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-26
-- Last Updated: 2026-10-04
-- Version: v1.8
+- Last Updated: 2026-12-03
+- Version: v1.9
 
 ## Change Log
+- 2026-12-03 | v1.9 | Aligned manual crawl and reindex checks with file-seed scope and redirect behavior, and repaired source links.
 - 2026-10-04 | v1.8 | Clarified that vectorization may be chained to a successful crawl with `--vectorize` or run separately.
 - 2026-07-19 | v1.6 | Expanded PDF crawl and targeted-reindex checks to cover content-type detection, failures, redirects, and continued processing.
 - 2026-07-16 | v1.5 | Added configured-browser installation and missing-browser recovery expectations.
@@ -291,7 +292,7 @@ Run these scenarios after either `MT-003A` or `MT-003B`, using the command set f
 
 ### MT-009: Reindex Selected Pages
 - Steps:
-  1. Pick one or more known documentation URLs that are already under `crawl.start_url`.
+  1. Pick one or more known documentation URLs within the configured seed's [crawl scope](../crawling.md#crawl-behavior). For a file seed, include a sibling in the same directory.
   2. Run the selected crawl command with `--site "My Docs" --pages "<url-one>" "<url-two>"`.
   3. Optionally create a text file with one URL per line and run the same test with `--pages-file`.
   4. Watch the per-page output and final summary counts.
@@ -444,7 +445,7 @@ Run these scenarios after either `MT-003A` or `MT-003B`, using the command set f
 
 ## Edge Cases
 - If the selected site requires MFA, pause the manual run until login completes and record the login path used.
-- If a crawl starts from a redirected URL, verify indexed URLs still belong to the configured site and path scope.
+- If a full crawl starts from a redirected URL, verify the stored URL against `crawl.redirect_policy` and verify newly discovered links against the configured seed's scope.
 - If a command is run outside the repository or runtime workspace, set `DOC_MCP_HOME` and `CONFIG_FILE` explicitly before treating failures as product defects.
 - If `docmcp-vectorize` reports that sqlite-vec cannot be loaded, verify the active environment has the packaged dependency installed before treating it as an application defect.
 
@@ -463,6 +464,6 @@ Run these scenarios after either `MT-003A` or `MT-003B`, using the command set f
 - [crawling.md](../crawling.md)
 - [mcp-server.md](../mcp-server.md)
 - [troubleshooting.md](../troubleshooting.md)
-- [src/docmcp/auth_cli.py](../src/docmcp/auth_cli.py)
-- [src/docmcp/crawl_cli.py](../src/docmcp/crawl_cli.py)
-- [src/docmcp/main.py](../src/docmcp/main.py)
+- [src/docmcp/auth_cli.py](../../src/docmcp/auth_cli.py)
+- [src/docmcp/crawl_cli.py](../../src/docmcp/crawl_cli.py)
+- [src/docmcp/main.py](../../src/docmcp/main.py)

@@ -9,7 +9,7 @@
 - Version: v2.6
 
 ## Change Log
-- 2026-12-03 | v2.6 | Clarified how the crawler preserves the configured seed query during navigation.
+- 2026-12-03 | v2.6 | Clarified how the crawler preserves the configured seed query during navigation and linked the seed's scope rules.
 - 2026-10-04 | v2.5 | Clarified that crawl-time vectorization is opt-in and that standalone vectorization remains available.
 - 2026-07-29 | v2.3 | Documented proxy-backed, authenticated PDF download behavior.
 - 2026-07-19 | v2.2 | Clarified that PDF handling is automatic and applies to both `.pdf` URLs and `application/pdf` responses, including targeted reindexing.
@@ -68,7 +68,7 @@ MCP_SERVER_NAME=docs-mcp
 - `playwright.browser`: browser engine: `chromium` (default), `firefox`, or `webkit`
 - `playwright.launch`: optional safe launch settings: `channel`, `executable_path`, `proxy`, `timeout`, `slow_mo`, and `args`
 - `playwright.context`: optional context settings: `viewport`, `user_agent`, `locale`, `timezone_id`, `color_scheme`, `device_scale_factor`, `is_mobile`, `has_touch`, `java_script_enabled`, `accept_downloads`, `extra_http_headers`, `geolocation`, and `permissions`
-- `crawl.start_url`: crawl entry point
+- `crawl.start_url` sets the crawl entry point and the scope for link discovery and selected-page reindexing. See [Crawl Behavior](crawling.md#crawl-behavior) for file and directory seed matching.
 - `crawl.max_depth`: breadth-first crawl depth
 - `crawl.delay_seconds`: pause between page fetches; must be a finite number greater than or equal to 0
 - `crawl.start_delay_seconds`: headful-only pause after the start page loads, before crawling begins; must be a finite number greater than or equal to 0

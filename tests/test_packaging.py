@@ -1,6 +1,9 @@
 import base64
 import hashlib
+from importlib.metadata import distributions
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -173,17 +176,17 @@ def test_build_mcp_wheel_rewrites_real_repository_wheel(tmp_path: Path):
         capture_output=True,
         text=True,
     )
+    installed = {dist.name: dist.version for dist in distributions(path=[install_dir])}
+    assert installed == {"doc-mcp-no-crawler": version}
+    scripts_path = os.pathsep.join(str(install_dir / name) for name in ("bin", "Scripts"))
+    server_script = shutil.which("docmcp-server", path=scripts_path)
+    assert server_script is not None, "pip did not install the docmcp-server console script"
     result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from importlib.metadata import version; from docmcp.main import main; "
-            "print(version('doc-mcp-no-crawler')); main()",
-            "--version",
-        ],
+        [server_script, "--version"],
+        cwd=tmp_path,
         check=True,
         capture_output=True,
         text=True,
-        env={"PATH": str(Path(sys.executable).parent), "PYTHONPATH": str(install_dir)},
+        env={**os.environ, "PYTHONPATH": str(install_dir)},
     )
-    assert result.stdout.splitlines() == [version, f"docmcp-server {version}"]
+    assert result.stdout.strip() == f"docmcp-server {installed['doc-mcp-no-crawler']}"

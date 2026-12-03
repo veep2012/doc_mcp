@@ -9,7 +9,7 @@
 - Version: v2.7
 
 ## Change Log
-- 2026-12-03 | v2.7 | Documented the containing-directory boundary for file seeds in link discovery and targeted reindex.
+- 2026-12-03 | v2.7 | Documented file and directory seed matching, redirect scope checks, and query handling for landing URLs.
 - 2026-10-04 | v2.6 | Clarified that targeted URL inputs are normalized and deduplicated before crawling starts.
 - 2026-07-19 | v2.4 | Documented PDF detection by URL or response content type, authenticated fetching, PDF redirect policies, and failure handling in crawl and targeted reindex flows.
 - 2026-07-16 | v2.3 | Documented configured browser installation and missing-browser recovery.
@@ -101,21 +101,21 @@ docmcp-crawl --version
 - It normalizes URLs by stripping fragments.
 - It skips discovered links that contain a query string when `crawl.ignore_query_links` is `true`.
 - It crawls and indexes discovered query links as distinct URLs when `crawl.ignore_query_links` is `false`.
-- Link discovery and targeted reindex require the same host and a matching path prefix. A seed ending in a filename with a suffix uses the containing directory, including its trailing slash. For example, `/manual/welcome.html?lang=en` uses `/manual/`. A seed ending in `/` is treated as a directory, even if its name contains a dot.
+- Link discovery and targeted reindex compare the URL host and port with the configured seed and require a matching path prefix. A seed ending in a filename with a suffix uses the containing directory, including its trailing slash. With `/manual/welcome.html?lang=en`, `/manual/guide.html` matches and `/manual-old/guide.html` is skipped. Directory seeds, including dotted names ending in `/`, use a literal path prefix with trailing slashes stripped. For `/manual/`, that prefix is `/manual`.
 - It indexes linked PDFs as documentation documents.
 - It skips static assets such as images, fonts, CSS, JavaScript, and archives.
 - It optionally skips discovered query links and anchor-only links independently.
 - It applies `allow_patterns` and `deny_patterns`.
 - Targeted reindex mode validates each selected URL against the same host/path, allow-list, deny-list, and static-asset rules before navigation; PDF URLs are supported through both `--pages` and `--pages-file`.
-- After navigation, targeted reindex checks the landed URL again and skips it as `out_of_scope` if the redirect escaped the allowed host/path policy.
+- For selected URLs without a `.pdf` suffix, targeted reindex checks the browser landing URL against the host, path, and allow/deny rules before indexing. A landing URL that fails those checks is skipped as `out_of_scope`. Direct `.pdf` targets apply the scope check to the requested URL and use `crawl.redirect_policy` to determine how to index the final response.
 - Targeted reindex results include a stable `reason_code` for skipped and failed pages. Current codes include `out_of_scope`, `asset_url`, `navigation_error`, `parse_error`, `pdf_error`, `db_error`, `login_redirect`, and `redirect_policy_skip`.
 - Targeted reindex prints a machine-readable reason breakdown line at the end of the run so tests and automation can assert failure classes without parsing free-form error text.
 - Targeted reindex writes each page independently through SQLite, so a later page failure does not roll back pages that were already indexed successfully.
 - It waits `delay_seconds` between pages; the value must be a finite number greater than or equal to 0.
 - It can wait `start_delay_seconds` after the start page loads only in headful mode; the value must be a finite number greater than or equal to 0.
 - It stops if it detects a redirect to a login page.
-- If a page redirects to another canonical URL, the crawler indexes the final normalized URL, preserving its query string for pages that were actually crawled.
-- It applies `crawl.redirect_policy` when navigation lands on a different URL than the one that was requested.
+- The crawler compares normalized requested and landing URLs when applying `crawl.redirect_policy`. With `crawl.ignore_query_links: true`, the full crawl strips landing query strings from HTML pages except when processing a seed with a query string. Targeted reindex preserves HTML landing query strings.
+- In a full crawl, `crawl.redirect_policy` determines whether a redirect landing page is indexed and which URL is stored. Link discovery from the landing page still uses the configured seed's scope.
 - `crawl.redirect_policy: final` indexes the final normalized landing URL and preserves the current default behavior.
 - `crawl.redirect_policy: requested` stores the original requested URL in the index while still crawling the landing page content.
 - `crawl.redirect_policy: skip` skips indexing redirected pages but still loads the page, extracts its content, and discovers its links before continuing normal handling for pages that do not redirect.
@@ -163,13 +163,11 @@ docmcp-crawl --version
 - If a session expires during a crawl, the crawler stops and tells you to re-authenticate.
 - Anchor-heavy documentation sites remain indexed as canonical pages instead of fragment-only records.
 - Query-driven documentation can opt into separate records for distinct query URLs by setting `crawl.ignore_query_links: false`.
-- Redirected navigation is indexed using the final page URL, not the original requested URL.
-- Redirected navigation defaults to indexing the final page URL, but `crawl.redirect_policy` can preserve the requested URL or skip redirected pages from indexing while still crawling the loaded page.
 - If you need time to click around in the browser before crawling starts, use `crawl.start_delay_seconds` in headful mode instead of increasing `delay_seconds`.
 
 ## Edge Cases
 - PDFs are documentation content rather than static assets; other static resources remain filtered out before indexing so they do not pollute search results.
-- Targeted reindex skips selected URLs that resolve outside the configured host/path, fail the allow/deny rules, or point to static assets.
+- Targeted reindex skips requested URLs outside the configured host/path, excluded by the allow/deny rules, or pointing to static assets. See [Crawl Behavior](#crawl-behavior) for the landing URL checks.
 - If the saved session becomes invalid while crawling, the run should stop rather than continue with partial content.
 - If a site uses fragment-heavy URLs, canonicalization strips the fragment before storage.
 - If a site needs to discover query-based pages, set `crawl.ignore_query_links` to `false`. The configured start URL keeps its query string in either case.
