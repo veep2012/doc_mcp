@@ -9,7 +9,7 @@
 - Version: v1.9
 
 ## Change Log
-- 2026-12-03 | v1.9 | Aligned manual crawl and reindex checks with file-seed scope and redirect behavior, and repaired source links.
+- 2026-12-03 | v1.9 | Aligned manual crawl and reindex checks with file-seed scope and redirect behavior, and repaired source links. Disambiguated the browser settings scenario ID and corrected authentication and PDF expectations.
 - 2026-10-04 | v1.8 | Clarified that vectorization may be chained to a successful crawl with `--vectorize` or run separately.
 - 2026-07-19 | v1.6 | Expanded PDF crawl and targeted-reindex checks to cover content-type detection, failures, redirects, and continued processing.
 - 2026-07-16 | v1.5 | Added configured-browser installation and missing-browser recovery expectations.
@@ -128,7 +128,7 @@ Run this block first when validating the repository checkout directly.
   - Pass if the config can be read by the development CLI in the next scenario.
   - Fail if paths point outside the intended runtime workspace or required fields are missing.
 
-### MT-002B: Verify Non-Default Browser Settings
+### MT-002C: Verify Non-Default Browser Settings
 - Steps:
   1. Configure a test site with `playwright.browser: firefox` or `webkit` and a visible context option such as `viewport`.
   2. Install that engine with `python -m playwright install --with-deps <engine>`.
@@ -241,7 +241,7 @@ Run these scenarios after either `MT-003A` or `MT-003B`, using the command set f
 - Steps:
   1. Run the selected auth command with `--site "My Docs" --force`.
   2. Complete login in the Playwright browser window.
-  3. Wait for the command to finish.
+  3. Press Enter in the terminal after login completes.
   4. Confirm `storage/my-docs.json` exists.
 - Expected result:
   - A visible browser opens.
@@ -333,16 +333,16 @@ Run these scenarios after either `MT-003A` or `MT-003B`, using the command set f
   - URL-based and content-type-based PDFs are both fetched through the authenticated browser session and indexed.
   - Both targeted reindex forms refresh the existing PDF record.
   - `final` stores the redirected landing URL, `requested` stores the original URL, and `skip` omits the redirected PDF from the index.
-  - A PDF failure is reported without stopping later crawl pages or selected reindex URLs; targeted reindex reports `reason_code=pdf_error`.
+  - A PDF failure is reported without stopping later crawl pages or selected reindex URLs; targeted reindex reports `reason_code=pdf_error` for a direct `.pdf` extraction failure and `reason_code=parse_error` for an extraction failure after browser navigation detects a PDF by content type.
   - Intermediate 3xx responses do not fail the download; the terminal PDF response is captured and parsed, while an HTML body with PDF-looking metadata is rejected with `response is not a PDF document`.
   - The proxy-only PDF is downloaded and indexed without an `ENOTFOUND` error; debug output contains no session cookies or proxy credentials.
   - Images, JavaScript, and archive links remain excluded.
 
-### MT-011: Expired Session Stops Crawl
+### MT-011: Session Expiry During A Crawl Stops The Run
 - Steps:
-  1. Move the session file to a temporary backup path or use an expired session.
-  2. Run the selected crawl command with `--site "My Docs"`.
-  3. Restore the original session file after the test.
+  1. Start with a valid saved session on a controlled test site. Run the selected crawl command with `--site "My Docs"`.
+  2. Let the CLI validate the session and index the seed. Expire the test session before the crawler visits a subsequent HTML page that redirects unauthenticated visitors to login.
+  3. After the test, authenticate again if the test session is needed.
 - Expected result:
   - The crawler detects login-like redirects.
   - The crawl stops instead of indexing login pages as documentation content.

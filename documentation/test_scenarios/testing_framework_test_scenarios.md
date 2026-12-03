@@ -10,7 +10,7 @@
 - Related Tickets: veep2012/doc_mcp#2, veep2012/doc_mcp#85
 
 ## Change Log
-- 2026-12-03 | v2.5 | Specified that TS-TF-013 verifies matching vector dependency pins across runtime profiles and TS-TF-022 runs the installed server command. Added TS-TF-024 for file and directory crawl seeds, including a Chromium smoke case for a file seed.
+- 2026-12-03 | v2.5 | Specified that TS-TF-013 verifies matching vector dependency pins across runtime profiles and TS-TF-022 runs the installed server command. Added TS-TF-024 for file and directory crawl seeds, including a Chromium smoke case for a file seed. Repaired the Make and handshake test mappings and clarified MCP smoke setup.
 - 2026-08-16 | v2.4 | Extended TS-TF-022 with a real repository-built wheel rewrite and installation check, extended TS-TF-023 with concurrent-process artifact creation coverage so parallel harness runs receive distinct directories, and added diagnostics for vector sidecars built with a different embedding model than configured in sites.yaml.
 - 2026-08-15 | v1.3 | Added failure-boundary coverage for invalid harness options, malformed or mismatched MCP responses, early server exit, and preserved comparison-failure artifacts.
 - 2026-08-14 | v1.0 | Added the lightweight MCP dependency profile and dual full/MCP-only wheel output, including cached baseline/current harness images, live image-build progress, vector-search runtime coverage, shell timeout overrides, concurrent stderr artifact streaming for verbose runs, and fixed internal safety limits after removing the configurable harness timeout.
@@ -80,8 +80,8 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 ### Scenario Details
 #### TS-TF-001
 - Purpose: Confirm the canonical Make entry point preserves a safe validation order.
-- Preconditions: `.venv` exists and contains development dependencies.
-- Expected Result: `test-unit` runs before `test-smoke`, and `make` stops before smoke if unit tests fail.
+- Preconditions: GNU Make is available.
+- Expected Result: Make declares `test-unit` before `test-smoke` under `test`. With the default serial invocation, a unit test failure stops the run before smoke tests start.
 
 #### TS-TF-002
 - Purpose: Keep the default contributor feedback loop fast.
@@ -111,7 +111,7 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 
 #### TS-TF-008
 - Purpose: Verify the end-to-end MCP stdio path.
-- Preconditions: A prepared local SQLite index exists for the temporary runtime workspace.
+- Setup: The test creates and populates a keyword SQLite index in the temporary runtime workspace before launching the server.
 - Expected Result: An isolated stdio server responds to `search_docs` with content from the prepared index.
 
 #### TS-TF-009
@@ -211,7 +211,7 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 - Cleanup: Pytest manages the temporary SQLite indexes, and the smoke fixture stops its static-site container.
 
 ### Automated Test Mapping
-- `TS-TF-001` -> `tests/test_smoke_support.py::test_make_test_dry_run_lists_unit_before_smoke`
+- `TS-TF-001` -> `tests/test_smoke_support.py::test_make_test_declares_unit_before_smoke`
 - `TS-TF-002` -> `tests/test_smoke_support.py::test_direct_pytest_excludes_smoke_by_default`
 - `TS-TF-003` -> `tests/test_index_store.py`
 - `TS-TF-004` -> `tests/test_config_loader.py`
@@ -227,7 +227,7 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 - `TS-TF-014` -> `tests/test_harness.py::test_json_artifacts_redact_nested_credentials`
 - `TS-TF-015` -> `tests/test_harness.py::{test_load_config_rejects_invalid_verbose_value,test_load_config_rejects_invalid_image_value}`
 - `TS-TF-016` -> `tests/test_harness.py::{test_run_version_rejects_malformed_response,test_run_version_rejects_mismatched_response_id,test_run_version_rejects_early_server_exit,test_run_harness_preserves_comparison_failure_artifact}`
-- `TS-TF-017` -> `tests/test_harness.py::{test_load_config_validates_initialized_notification,test_run_version_skips_notification_responses}`
+- `TS-TF-017` -> `tests/test_harness.py::{test_load_config_validates_fixture_and_corpus,test_run_version_skips_notification_responses}`
 - `TS-TF-018` -> `tests/test_harness.py::{test_run_version_redacts_stderr_artifact,test_run_version_redacts_stderr_on_failure}`
 - `TS-TF-019` -> `tests/test_harness.py::test_run_version_times_out_on_partial_response`
 - `TS-TF-020` -> `tests/test_harness.py::{test_load_config_rejects_empty_index,test_load_config_rejects_missing_hybrid_vector_sidecar,test_load_config_rejects_empty_hybrid_vector_sidecar,test_validate_vector_sidecar_reports_embedding_model_mismatch}`
@@ -238,7 +238,7 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 
 ## Edge Cases
 - If Podman is installed but not usable in the current environment, rerun smoke tests with `CONTAINER_BIN=docker`.
-- If the prepared MCP smoke index is missing, generate it locally or point the smoke test at another prepared SQLite file before retrying.
+- If the MCP smoke index is missing, inspect fixture setup and the temporary runtime path reported by the test.
 - If `pytest` is invoked with explicit marker overrides, those overrides take precedence over the default exclusion in `pytest.ini`.
 - If a comparison timeout occurs, the failed run's baseline/current logs and `failure.log` remain under `artifacts/harness/`.
 

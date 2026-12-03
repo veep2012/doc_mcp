@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-07-18
-- Version: v1.6
+- Last Updated: 2026-12-03
+- Version: v1.7
 
 ## Change Log
+- 2026-12-03 | v1.7 | Clarified when the CLI checks, renews, and saves the configured session.
 - 2026-07-18 | v1.6 | Merged the post-conflict authentication metadata and change-log entries into the standard single-block format.
 - 2026-07-16 | v1.5 | Documented configured browser installation and missing-browser recovery.
 - 2026-07-12 | v1.4 | Aligned the guide with the supported manual headful authentication flow and saved-session reuse.
@@ -54,11 +55,11 @@ docmcp-auth --version
 1. The CLI loads the site definition from `config/sites.yaml`.
 2. If `auth_required` is false, authentication is skipped.
 3. If a session file exists, the code checks whether the cookie expiry still looks valid.
-4. The saved session is opened in a headless browser using the site's configured Playwright engine and context settings, then the protected URL is visited.
-5. If the browser is redirected to a login-like URL, the session is treated as invalid.
+4. The saved session is opened in a headless browser using the site's configured Playwright engine and context settings. The browser visits `crawl.start_url` when configured and falls back to `url`.
+5. The check treats a login-like landing URL or failed navigation as an invalid session.
 6. If the session is valid, authentication is skipped.
 7. If the session is missing or expired, Playwright opens a visible browser window and the user logs in manually.
-8. Playwright saves cookies and storage state to `storage/<site>.json`.
+8. Press Enter in the terminal when login is complete. Playwright then writes browser storage state to the configured `session_file`.
 
 ### What Gets Saved
 - The saved session is the Playwright storage state JSON file.
@@ -67,20 +68,19 @@ docmcp-auth --version
 ### Practical Notes
 - Authentication is per site.
 - The only supported login flow is manual and headful. Complete any CAPTCHA, MFA, magic-link, or anti-bot steps in the visible browser window.
-- The crawler reuses a valid saved session. Headless crawling is available only after that session has been created.
-- The login browser is headful so the user can complete whatever site-specific login flow is required manually.
+- On authenticated sites, `docmcp-crawl` validates the saved session before launching the crawl browser. `--headless` controls the crawl browser. Any required login still opens a visible browser window.
 - Authentication and saved-session validation use the same `playwright` site settings. `headless`, storage state, and TLS handling remain runtime-controlled.
 - If the configured browser is not installed, authentication stops with an install command such as `python -m playwright install firefox`.
-- The crawler reuses the saved session if it is still valid.
+- `docmcp-auth --force` bypasses saved-session validation and starts manual login.
 - `--help`, `--list`, and `--version` complete without loading the browser authentication path until it is needed.
 
 ## Edge Cases
 - If a cookie has expired, the saved session is treated as invalid before the browser check runs.
 - If a site does not require auth, the flow exits without creating a session file.
-- If the browser is redirected to a login path, the existing session is discarded and recreated.
+- If the check lands on a login-like URL, complete manual login to overwrite the existing session file.
 
 ## References
 - [auth_cli.py](../auth_cli.py)
 - [src/docmcp/auth_cli.py](../src/docmcp/auth_cli.py)
 - [src/docmcp/auth/session.py](../src/docmcp/auth/session.py)
-- [config/sites.yaml](../config/sites.yaml)
+- [Example site configuration](../config/sites.yaml.example)

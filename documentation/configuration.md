@@ -9,7 +9,7 @@
 - Version: v2.6
 
 ## Change Log
-- 2026-12-03 | v2.6 | Clarified how the crawler preserves the configured seed query during navigation and linked the seed's scope rules.
+- 2026-12-03 | v2.6 | Clarified how the crawler preserves the configured seed query during navigation and linked the seed's scope rules. Clarified runtime file settings and linked the tracked configuration example.
 - 2026-10-04 | v2.5 | Clarified that crawl-time vectorization is opt-in and that standalone vectorization remains available.
 - 2026-07-29 | v2.3 | Documented proxy-backed, authenticated PDF download behavior.
 - 2026-07-19 | v2.2 | Clarified that PDF handling is automatic and applies to both `.pdf` URLs and `application/pdf` responses, including targeted reindexing.
@@ -60,7 +60,7 @@ MCP_SERVER_NAME=docs-mcp
 ```
 
 ### Site Configuration
-`config/sites.yaml` contains a `sites` list. Each site entry should define:
+`config/sites.yaml` contains a `sites` list. Each site entry must include `name`, `url`, and `auth_required`. Set `index_file` for crawling and serving content, and set `session_file` when the site requires authentication. The following settings are available:
 - `name`: display name used by the CLI and MCP tools
 - `url`: the site root or base URL
 - `auth_required`: `true` or `false`
@@ -80,7 +80,7 @@ MCP_SERVER_NAME=docs-mcp
 - `crawl.allow_patterns`: optional allow-list glob patterns
 - `crawl.deny_patterns`: optional deny-list glob patterns
 - `index_file`: SQLite database path for the site index
-- `search_engine`: per-site search mode. Default: `hybrid`. Use `keyword` to disable vector lookup entirely, `vector` for vector-only semantic search, or `hybrid` to merge keyword and vector results.
+- `search_engine` defaults to `hybrid`. Use `keyword` for keyword search, `vector` to try vector search first and fall back to keyword results, or `hybrid` to merge results from both sources.
 - `crawl.start_url`: defaults to `url` when omitted in the crawler.
 - `crawl.max_depth`: defaults to `3` in the crawler.
 - `crawl.delay_seconds`: defaults to `1.0` in the crawler.
@@ -195,17 +195,17 @@ sites:
 - `--pages` and `--pages-file` are crawl CLI inputs, not site configuration keys.
 
 ### Local Vector Sidecar Notes
-- `search_engine: keyword` keeps the site on keyword-only search, `search_engine: vector` uses the vector sidecar only, and `search_engine: hybrid` combines both.
+- See the [MCP search contract](mcp-server.md#search-contract) for mode selection, fallback, and errors.
 - By default, `docmcp-crawl` writes only the keyword SQLite index. Add `--vectorize` to rebuild the optional vector sidecar after a successful crawl.
 - Build or refresh the local vector sidecar explicitly with `docmcp-vectorize --site "<Site Name>"` or `docmcp-crawl --vectorize --site "<Site Name>"` after crawling.
 - The vectorizer reads the existing `index_file`, chunks page Markdown deterministically, generates FastEmbed embeddings, and rewrites the configured `vector_index_file`.
 - The sidecar format is versioned; `docmcp-vectorize` rewrites it atomically with the current header and metadata schema, and older sidecars degrade to keyword search until they are rebuilt.
 - Stale-sidecar validation uses durable crawl fingerprints from the source content hash and crawl timestamp, not the filesystem modification time of either database file.
-- Install the vector backend with `pip install sqlite-vec fastembed` if you are running from source. The packaged project now declares both dependencies as runtime requirements.
+- The full and MCP-only wheels both declare `sqlite-vec` and FastEmbed as runtime dependencies. For a source checkout, install `requirements-dev.txt`.
 - Changing `vectorizer.embedding_model` changes the vector space and requires rebuilding the sidecar.
 - `docmcp-vectorize --debug` enables chunk-level vectorizer diagnostics; normal runs stay at page-level progress.
 - When `docmcp-crawl --debug --vectorize` runs the vectorizer immediately after a successful crawl, that debug mode is inherited.
-- There is no page-only vector update path yet; refreshing vector search still requires rebuilding the full sidecar from the crawl index.
+- Refreshing vector search rebuilds the full sidecar from the crawl index.
 - To inspect the vector tables with `sqlite3`, use a shell that supports extension loading, open `index/<site>.vec.db`, and load the platform-appropriate `vec0` library before running `.tables`:
   - `sqlite3 index/<site>.vec.db`
   - `.load <path-to-sqlite_vec>/vec0.<platform-extension>` where the platform-specific filename is `vec0.dylib` on macOS, `vec0.so` on Linux, or `vec0.dll` on Windows
@@ -226,6 +226,6 @@ sites:
 
 ## References
 - [src/docmcp/config/loader.py](../src/docmcp/config/loader.py)
-- [config/sites.yaml](../config/sites.yaml)
+- [Example site configuration](../config/sites.yaml.example)
 - [config/sites.yaml.example](../config/sites.yaml.example)
 - [.env.example](../.env.example)

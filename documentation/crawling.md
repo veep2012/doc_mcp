@@ -9,7 +9,7 @@
 - Version: v2.7
 
 ## Change Log
-- 2026-12-03 | v2.7 | Documented file and directory seed matching, redirect scope checks, and query handling for landing URLs.
+- 2026-12-03 | v2.7 | Documented file and directory seed matching, redirect scope checks, and query handling for landing URLs. Clarified targeted selection, PDF failure codes, and whole-index vector rebuilds.
 - 2026-10-04 | v2.6 | Clarified that targeted URL inputs are normalized and deduplicated before crawling starts.
 - 2026-07-19 | v2.4 | Documented PDF detection by URL or response content type, authenticated fetching, PDF redirect policies, and failure handling in crawl and targeted reindex flows.
 - 2026-07-16 | v2.3 | Documented configured browser installation and missing-browser recovery.
@@ -91,9 +91,9 @@ docmcp-crawl --version
 - The selected browser must be installed through Playwright before crawling. If it is missing, the CLI reports the browser and prints the matching install command.
 - If `auth_required` is true for the site, the crawl command authenticates before crawling and reuses any still-valid saved session.
 - It uses `crawl.start_url` for initial navigation and keeps any query string.
-- If `crawl.start_delay_seconds` is set and the crawl is running headful, it loads the start page first, then waits so you can finish any manual setup in the browser before crawling begins.
+- If `crawl.start_delay_seconds` is positive and the crawl is running headful, it loads the start page first and waits for manual setup. The browser location at the end of the wait becomes the initial page. Discovered links still use the configured seed for scope checks.
 - It uses breadth-first traversal up to `crawl.max_depth`.
-- If `--pages` or `--pages-file` is provided, the crawl command switches to targeted reindex mode and processes only those explicit URLs.
+- The crawl command switches to targeted reindex mode when `--pages` or `--pages-file` supplies at least one URL. A pages file is read as UTF-8, with blank lines and lines starting with `#` ignored.
 - `--pages` and `--pages-file` values are merged in order, then normalized and deduplicated before the batch-size limits are checked.
 - An empty selected-pages list means the command keeps the normal crawl path.
 - The CLI warns when a targeted batch reaches 100 pages or more because large selected-page runs can behave like a near-full crawl and are more expensive for SQLite-backed runs.
@@ -141,7 +141,7 @@ docmcp-crawl --version
 - Repeated crawls update existing rows by URL, so re-running the crawler refreshes pages in place.
 - Targeted reindex uses the same page capture and `upsert_page` path as the full crawler, so selected URLs refresh existing rows in place without touching non-selected pages.
 - Crawling does not write vector data during page fetches. The local vector sidecar can be built later by `docmcp-vectorize` from the completed SQLite crawl index, or chained immediately afterward with `docmcp-crawl --vectorize`.
-- Vector refresh remains a full rebuild over the crawl index; page-only vector revectorization is intentionally deferred.
+- Vector refresh always rebuilds the sidecar from the full keyword index.
 - If you run `docmcp-crawl --debug --vectorize`, the chained vectorizer inherits the same debug mode and emits chunk-level diagnostics instead of page-only progress.
 - Standalone vectorizer runs keep page-level progress unless you add `--debug`.
 
@@ -159,7 +159,6 @@ docmcp-crawl --version
 - A site can be crawled again after content changes without creating duplicate rows.
 - You can refresh a small set of known pages without re-running link discovery by passing `--pages` or `--pages-file`.
 - A crawl can succeed without any vector sidecar present; run the vectorizer explicitly when you want to refresh semantic-search data, or pass `--vectorize` to chain the refresh after a successful crawl.
-- There is no page-only vector update path yet; the vector sidecar still requires a full rebuild from the crawl index.
 - If a session expires during a crawl, the crawler stops and tells you to re-authenticate.
 - Anchor-heavy documentation sites remain indexed as canonical pages instead of fragment-only records.
 - Query-driven documentation can opt into separate records for distinct query URLs by setting `crawl.ignore_query_links: false`.
@@ -168,13 +167,12 @@ docmcp-crawl --version
 ## Edge Cases
 - PDFs are documentation content rather than static assets; other static resources remain filtered out before indexing so they do not pollute search results.
 - Targeted reindex skips requested URLs outside the configured host/path, excluded by the allow/deny rules, or pointing to static assets. See [Crawl Behavior](#crawl-behavior) for the landing URL checks.
-- If the saved session becomes invalid while crawling, the run should stop rather than continue with partial content.
+- If HTML navigation lands on a login-like URL, the crawler stops the run. Pages already written to the index remain available.
 - If a site uses fragment-heavy URLs, canonicalization strips the fragment before storage.
 - If a site needs to discover query-based pages, set `crawl.ignore_query_links` to `false`. The configured start URL keeps its query string in either case.
 - `crawl.start_delay_seconds` is ignored in headless mode.
 - If redirect behavior is surprising, check the debug trace for both the requested URL, the normalized landing URL, and the redirect policy line that was applied.
-- For a PDF download endpoint, use `--debug` to confirm the requested URL, response classification, extraction result, and any redirect-policy decision. A PDF extraction failure is reported for that page while normal crawling continues with later pages; targeted reindex reports the page with reason code `pdf_error` and continues with the remaining selections.
-- Incremental page-only vector updates are deferred technical debt and should not be assumed by operators or test scenarios.
+- For a PDF download endpoint, use `--debug` to inspect response classification and extraction errors. Targeted reindex reports extraction failures for direct `.pdf` selections as `pdf_error`. If browser navigation discovers the PDF by response content type, the extraction failure is reported as `parse_error`. Other selected pages still run.
 
 ## References
 - [crawl_cli.py](../crawl_cli.py)

@@ -10,7 +10,7 @@
 - Related Tickets: veep2012/doc_mcp#14, veep2012/doc_mcp#2
 
 ## Change Log
-- 2026-12-03 | v3.1 | Corrected wheel filenames in the setup example and aligned packaging and CI guidance with the harness and test workflow.
+- 2026-12-03 | v3.1 | Corrected wheel filenames in the setup example and aligned packaging and CI guidance with the harness and test workflow. Corrected the scope of request-corpus validation.
 - 2026-08-16 | v3.0 | Documented the required `notifications/initialized` handshake, notification no-response behavior, redacted nonblocking stderr artifact handling, deadline-bound partial-response handling, source/vector fixture integrity preflight, container-runtime precedence, deterministic fixture index/sidecar regeneration, actual checked-in corpus coverage, end-to-end MCP-only wheel rewrite verification, collision-resistant artifact directories, explicit vector embedding-model mismatch diagnostics, and CI validation of the real MCP-only wheel metadata.
 - 2026-08-15 | v1.9 | Documented recursive credential redaction, corrected direct source-tree invocation and optional requirements configuration, and synchronized harness scenario coverage.
 
@@ -258,11 +258,11 @@ Do not allowlist an entire response, tool result, or error object to make a fail
 
 Each request in the local `mcp_requests.json` must be a JSON object containing `jsonrpc: "2.0"` and a `method`; normal requests contain an `id`, while notifications do not. Start from the tracked `mcp_requests.json.example` when creating or updating the local corpus. The validator requires:
 
-- one `initialize` request;
-- one `notifications/initialized` notification immediately after `initialize`, without an ID;
-- one `tools/call` request for `get_version`;
+- an `initialize` request, with the first `notifications/initialized` notification immediately after the first `initialize`;
+- at least one `tools/call` request for `get_version`;
 - at least three `tools/call` requests for `search_docs`;
-- valid request IDs on every non-notification entry and valid methods on every entry.
+- a method on every entry and an object for `params` when provided;
+- an `id` field on each request and no `id` field on notifications.
 
 The fixture configuration must resolve successfully. Every configured `index_file` must be a non-empty readable SQLite database containing pages. Each hybrid/vector site must also have its resolved `.vec.db` sidecar with matching source metadata, the supported sidecar schema, the configured embedding model, and non-empty vector records; otherwise preflight fails instead of allowing an always-fallback comparison. If the sidecar was built with a different embedding model, the preflight error identifies both the sidecar and configured models and instructs the operator to rebuild it. The fixture should include success, empty-result, and error behavior so a version change cannot silently break only one response class.
 
