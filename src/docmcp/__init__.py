@@ -1,6 +1,6 @@
 """docmcp package metadata and shared helpers."""
 
-from importlib.metadata import PackageNotFoundError, version as package_version
+from importlib.metadata import distributions
 from pathlib import Path
 
 
@@ -39,11 +39,11 @@ def _load_version() -> str:
     except (FileNotFoundError, RuntimeError):
         pass
 
-    for distribution in ("doc-mcp", "doc-mcp-no-crawler"):
-        try:
-            return package_version(distribution)
-        except PackageNotFoundError:
-            continue
+    install_dir = str(Path(__file__).resolve().parents[1])
+    for name in ("doc-mcp", "doc-mcp-no-crawler"):
+        installed = next(distributions(name=name, path=[install_dir]), None)
+        if installed is not None:
+            return installed.version
 
     return "0.0.0"
 

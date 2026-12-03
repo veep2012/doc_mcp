@@ -181,12 +181,18 @@ def test_build_mcp_wheel_rewrites_real_repository_wheel(tmp_path: Path):
     scripts_path = os.pathsep.join(str(install_dir / name) for name in ("bin", "Scripts"))
     server_script = shutil.which("docmcp-server", path=scripts_path)
     assert server_script is not None, "pip did not install the docmcp-server console script"
+    older_metadata = tmp_path / "other-install" / "doc_mcp-0.99.0.dist-info"
+    older_metadata.mkdir(parents=True)
+    (older_metadata / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: doc-mcp\nVersion: 0.99.0\n", encoding="utf-8"
+    )
+    python_path = os.pathsep.join(str(path) for path in (install_dir, older_metadata.parent))
     result = subprocess.run(
         [server_script, "--version"],
         cwd=tmp_path,
         check=True,
         capture_output=True,
         text=True,
-        env={**os.environ, "PYTHONPATH": str(install_dir)},
+        env={**os.environ, "PYTHONPATH": python_path},
     )
     assert result.stdout.strip() == f"docmcp-server {installed['doc-mcp-no-crawler']}"

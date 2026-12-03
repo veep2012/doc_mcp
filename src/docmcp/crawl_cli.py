@@ -25,7 +25,7 @@ import sqlite3
 import sys
 from collections import deque
 from fnmatch import fnmatch
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import urljoin, urlparse, urlunparse
 
 from dotenv import load_dotenv
@@ -43,6 +43,21 @@ from .vector_index import (
 load_dotenv()
 
 _DEFAULT_VIEWPORT = {"width": 1280, "height": 900}
+_DOCUMENT_SEED_EXTENSIONS = {
+    ".asp",
+    ".aspx",
+    ".cfm",
+    ".htm",
+    ".html",
+    ".jsp",
+    ".md",
+    ".pdf",
+    ".php",
+    ".rst",
+    ".shtml",
+    ".txt",
+    ".xhtml",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -404,7 +419,8 @@ def _disallowed_reason(
     if pu.netloc != ps.netloc:
         return f"host '{pu.netloc}' is outside start host '{ps.netloc}'"
     start_path = ps.path.rstrip("/") or "/"
-    if not ps.path.endswith("/") and Path(start_path).suffix:
+    extension = PurePosixPath(start_path).suffix.lower()
+    if not ps.path.endswith("/") and extension in _DOCUMENT_SEED_EXTENSIONS:
         start_path = start_path.rpartition("/")[0] + "/"
     if not pu.path.startswith(start_path):
         return f"path '{pu.path or '/'}' is outside start path '{start_path}'"

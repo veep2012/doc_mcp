@@ -2953,8 +2953,9 @@ def test_crawl_site_headful_preserves_query_start_url_and_indexes_query_links(
         ("/manual/welcome.html?lang=en", "/manual", "/manual-old/home.html"),
         ("/manual/", "/manual", "/other/home.html"),
         ("/manual.v1/", "/manual.v1", "/other/home.html"),
+        ("/manual/v1.2", "/manual/v1.2", "/manual/v2/home.html"),
     ],
-    ids=["file-seed", "directory-seed", "dotted-directory-seed"],
+    ids=["file-seed", "directory-seed", "dotted-directory-seed", "versioned-directory-seed"],
 )
 def test_crawl_and_targeted_reindex_respect_seed_scope(
     monkeypatch, tmp_path, seed_path, directory, outside_path

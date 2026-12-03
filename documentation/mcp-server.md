@@ -62,7 +62,7 @@ python -m src.main
 
 ### Tool Behavior
 - `get_sites` lists each configured site and counts pages in its SQLite index.
-- `get_version` returns the MCP server name and package version for runtime checks. In a source checkout the version comes from `pyproject.toml`. An installed full or MCP-only wheel uses its distribution metadata.
+- `get_version` returns the MCP server name and package version for runtime checks. In a source checkout the version comes from `pyproject.toml`. An installed full or MCP-only wheel reads the distribution metadata alongside the imported package.
 - Tool calls that accept a site name match it case-insensitively.
 - `list_pages` returns a Markdown list with the index path, page titles, URLs, and last crawled timestamps. An unknown site or empty index returns a plain-text message.
 - `search_docs` uses the site-level `search_engine` setting to choose keyword-only, vector-only, or hybrid search while preserving the current JSON response contract.

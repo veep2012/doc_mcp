@@ -9,7 +9,7 @@
 - Version: v2.7
 
 ## Change Log
-- 2026-12-03 | v2.7 | Documented file and directory seed matching, redirect scope checks, and query handling for landing URLs. Clarified targeted selection, PDF failure codes, and whole-index vector rebuilds.
+- 2026-12-03 | v2.7 | Documented file and directory seed matching, including versioned directories without a trailing slash, redirect scope checks, and query handling for landing URLs. Clarified targeted selection, PDF failure codes, and whole-index vector rebuilds.
 - 2026-10-04 | v2.6 | Clarified that targeted URL inputs are normalized and deduplicated before crawling starts.
 - 2026-07-19 | v2.4 | Documented PDF detection by URL or response content type, authenticated fetching, PDF redirect policies, and failure handling in crawl and targeted reindex flows.
 - 2026-07-16 | v2.3 | Documented configured browser installation and missing-browser recovery.
@@ -101,7 +101,7 @@ docmcp-crawl --version
 - It normalizes URLs by stripping fragments.
 - It skips discovered links that contain a query string when `crawl.ignore_query_links` is `true`.
 - It crawls and indexes discovered query links as distinct URLs when `crawl.ignore_query_links` is `false`.
-- Link discovery and targeted reindex compare the URL host and port with the configured seed and require a matching path prefix. A seed ending in a filename with a suffix uses the containing directory, including its trailing slash. With `/manual/welcome.html?lang=en`, `/manual/guide.html` matches and `/manual-old/guide.html` is skipped. Directory seeds, including dotted names ending in `/`, use a literal path prefix with trailing slashes stripped. For `/manual/`, that prefix is `/manual`.
+- Link discovery and targeted reindex compare the URL host and port with the configured seed and require a matching path prefix. A seed without a trailing slash uses its containing directory when it has a recognized file extension (`.asp`, `.aspx`, `.cfm`, `.htm`, `.html`, `.jsp`, `.md`, `.pdf`, `.php`, `.rst`, `.shtml`, `.txt`, or `.xhtml`). Extension matching is case-insensitive. With `/manual/welcome.html?lang=en`, `/manual/guide.html` matches and `/manual-old/guide.html` is skipped. Other seeds, including `/manual/v1.2` and `/manual/v1.2/`, use the literal path prefix with trailing slashes stripped.
 - It indexes linked PDFs as documentation documents.
 - It skips static assets such as images, fonts, CSS, JavaScript, and archives.
 - It optionally skips discovered query links and anchor-only links independently.
