@@ -9,7 +9,7 @@
 - Version: v2.7
 
 ## Change Log
-- 2026-12-03 | v2.7 | Documented how file-based start URLs set the crawl path prefix.
+- 2026-12-03 | v2.7 | Documented the containing-directory boundary for file seeds in link discovery and targeted reindex.
 - 2026-10-04 | v2.6 | Clarified that targeted URL inputs are normalized and deduplicated before crawling starts.
 - 2026-07-19 | v2.4 | Documented PDF detection by URL or response content type, authenticated fetching, PDF redirect policies, and failure handling in crawl and targeted reindex flows.
 - 2026-07-16 | v2.3 | Documented configured browser installation and missing-browser recovery.
@@ -90,7 +90,7 @@ docmcp-crawl --version
 - Crawls use the site's `playwright` browser, launch options, and context options; Chromium remains the default when the block is absent. `--headless`, saved storage state, and `crawl.ignore_https_errors` remain runtime-controlled.
 - The selected browser must be installed through Playwright before crawling. If it is missing, the CLI reports the browser and prints the matching install command.
 - If `auth_required` is true for the site, the crawl command authenticates before crawling and reuses any still-valid saved session.
-- It starts from `crawl.start_url` and preserves that URL exactly as configured, including any query string.
+- It uses `crawl.start_url` for initial navigation and keeps any query string.
 - If `crawl.start_delay_seconds` is set and the crawl is running headful, it loads the start page first, then waits so you can finish any manual setup in the browser before crawling begins.
 - It uses breadth-first traversal up to `crawl.max_depth`.
 - If `--pages` or `--pages-file` is provided, the crawl command switches to targeted reindex mode and processes only those explicit URLs.
@@ -101,7 +101,7 @@ docmcp-crawl --version
 - It normalizes URLs by stripping fragments.
 - It skips discovered links that contain a query string when `crawl.ignore_query_links` is `true`.
 - It crawls and indexes discovered query links as distinct URLs when `crawl.ignore_query_links` is `false`.
-- It restricts crawling to the same host and requires candidate paths to begin with the start path prefix. If the last segment of `crawl.start_url` has a file suffix, the containing directory supplies the prefix. For example, `/docs/index.html` uses `/docs`.
+- Link discovery and targeted reindex require the same host and a matching path prefix. A seed ending in a filename with a suffix uses the containing directory, including its trailing slash. For example, `/manual/welcome.html?lang=en` uses `/manual/`. A seed ending in `/` is treated as a directory, even if its name contains a dot.
 - It indexes linked PDFs as documentation documents.
 - It skips static assets such as images, fonts, CSS, JavaScript, and archives.
 - It optionally skips discovered query links and anchor-only links independently.
@@ -172,7 +172,7 @@ docmcp-crawl --version
 - Targeted reindex skips selected URLs that resolve outside the configured host/path, fail the allow/deny rules, or point to static assets.
 - If the saved session becomes invalid while crawling, the run should stop rather than continue with partial content.
 - If a site uses fragment-heavy URLs, canonicalization strips the fragment before storage.
-- If a site needs query-based pages, `crawl.ignore_query_links` must be set to `false`; otherwise discovered query links are skipped while the configured `crawl.start_url` keeps its query string exactly as configured.
+- If a site needs to discover query-based pages, set `crawl.ignore_query_links` to `false`. The configured start URL keeps its query string in either case.
 - `crawl.start_delay_seconds` is ignored in headless mode.
 - If redirect behavior is surprising, check the debug trace for both the requested URL, the normalized landing URL, and the redirect policy line that was applied.
 - For a PDF download endpoint, use `--debug` to confirm the requested URL, response classification, extraction result, and any redirect-policy decision. A PDF extraction failure is reported for that page while normal crawling continues with later pages; targeted reindex reports the page with reason code `pdf_error` and continues with the remaining selections.

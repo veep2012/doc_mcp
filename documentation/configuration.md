@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-10-04
-- Version: v2.5
+- Last Updated: 2026-12-03
+- Version: v2.6
 
 ## Change Log
+- 2026-12-03 | v2.6 | Clarified how the crawler preserves the configured seed query during navigation.
 - 2026-10-04 | v2.5 | Clarified that crawl-time vectorization is opt-in and that standalone vectorization remains available.
 - 2026-07-29 | v2.3 | Documented proxy-backed, authenticated PDF download behavior.
 - 2026-07-19 | v2.2 | Clarified that PDF handling is automatic and applies to both `.pdf` URLs and `application/pdf` responses, including targeted reindexing.
@@ -214,7 +215,7 @@ sites:
 - Workspace `.env` values are only used for config resolution; loading config does not mutate process env.
 - `CONFIG_FILE` can override the default config path.
 - Relative `CONFIG_FILE`, `session_file`, `index_file`, and `vector_index_file` values should be interpreted from `DOC_MCP_HOME` or the process working directory.
-- `crawl.start_url` is used as the initial crawl seed and is preserved exactly as configured, including any query string.
+- The crawler uses `crawl.start_url` for initial navigation and preserves its query string even when `crawl.ignore_query_links` is enabled.
 - `crawl.redirect_policy: requested` stores the original requested URL when a page redirects, while `skip` leaves redirected pages out of the index but still crawls the loaded page and discovers links from it.
 - `crawl.start_delay_seconds` only applies in headful mode; headless runs ignore it. When it is used, the crawl starts from the page that is open when the pause ends.
 - `crawl.ignore_query_links: true` skips discovered links that contain a query string, while `false` allows them to be crawled and indexed as distinct URLs.

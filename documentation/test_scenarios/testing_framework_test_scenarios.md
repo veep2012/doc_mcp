@@ -7,10 +7,10 @@
 - Created: 2026-05-03
 - Last Updated: 2026-12-03
 - Version: v2.5
-- Related Tickets: veep2012/doc_mcp#2
+- Related Tickets: veep2012/doc_mcp#2, veep2012/doc_mcp#85
 
 ## Change Log
-- 2026-12-03 | v2.5 | Specified that TS-TF-013 verifies matching vector dependency pins across runtime profiles and TS-TF-022 compares real wheel dependency metadata with the pinned MCP profile.
+- 2026-12-03 | v2.5 | Specified that TS-TF-013 verifies matching vector dependency pins across runtime profiles and TS-TF-022 checks the real wheel's dependencies and reported server version. Added TS-TF-024 for file and directory crawl seeds.
 - 2026-08-16 | v2.4 | Extended TS-TF-022 with a real repository-built wheel rewrite and installation check, extended TS-TF-023 with concurrent-process artifact creation coverage so parallel harness runs receive distinct directories, and added diagnostics for vector sidecars built with a different embedding model than configured in sites.yaml.
 - 2026-08-15 | v1.3 | Added failure-boundary coverage for invalid harness options, malformed or mismatched MCP responses, early server exit, and preserved comparison-failure artifacts.
 - 2026-08-14 | v1.0 | Added the lightweight MCP dependency profile and dual full/MCP-only wheel output, including cached baseline/current harness images, live image-build progress, vector-search runtime coverage, shell timeout overrides, concurrent stderr artifact streaming for verbose runs, and fixed internal safety limits after removing the configurable harness timeout.
@@ -75,6 +75,7 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 - `TS-TF-021` - Harness runtime selection gives explicit process/Make overrides precedence over repository `.env`, then uses `.env-harness` and Podman as fallbacks.
 - `TS-TF-022` - MCP-only wheel rewriting renames distribution metadata, replaces dependencies and entry points, regenerates valid RECORD hashes, uses the expected output filename, and produces an installable wheel.
 - `TS-TF-023` - Harness artifact run directories retain a UTC timestamp and add a collision-resistant UUID suffix so repeated or parallel runs receive distinct diagnostic directories.
+- `TS-TF-024` - Crawl discovery and targeted reindex enforce the scope of file and directory seeds.
 
 ### Scenario Details
 #### TS-TF-001
@@ -191,13 +192,20 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 - Preconditions: A minimal valid source wheel and pinned MCP requirements file are available in temporary paths.
 - Action: Run `build_mcp_wheel` on the source wheel, inspect the generated archive and RECORD entries, then install it with pip without dependencies and import the packaged module.
 - Expected Result: The output uses the `doc_mcp_no_crawler` filename and dist-info directory, metadata contains only the pinned MCP requirements, entry points expose only `docmcp-server`, every non-RECORD archive member has a matching hash/size, and pip installs/imports the resulting wheel successfully. Coverage must include both a deterministic synthetic source wheel for focused rewrite assertions and a wheel produced from the repository by its configured build backend, so build-generated metadata and package layout are exercised in CI.
-- For the repository-built wheel, the test compares every `Requires-Dist` entry with the pins in `requirements-mcp.txt`.
+- For the repository-built wheel, the test compares every `Requires-Dist` entry with the pins in `requirements-mcp.txt` and checks that `docmcp-server --version` reports the same version as the installed distribution metadata.
 
 #### TS-TF-023
 - Purpose: Prevent parallel or same-second harness runs from colliding before diagnostics are created.
 - Preconditions: A writable artifact root is available.
 - Action: Create multiple run directories concurrently from separate processes under the same writable artifact root.
 - Expected Result: Every directory exists, uses the UTC timestamp plus UUID format, and has a distinct name; no process fails because another process created a run directory at the same time.
+
+#### TS-TF-024
+- Purpose: Verify that a configured file seed can start a crawl without limiting it to one page.
+- Setup: Use a local page fixture with a seed, an eligible sibling, and links excluded by the host, path, allow-list, and deny-list rules.
+- Action: Crawl with `/manual/welcome.html?lang=en` and then run targeted reindex with the fixture's link URLs. Repeat with directory seeds `/manual/` and `/manual.v1/`.
+- Expected Result: The file seed is opened with its query string. Both flows index the eligible sibling and skip excluded URLs before navigating to them. For the file seed, this includes rejecting a page under `/manual-old/`.
+- Cleanup: Pytest manages the temporary SQLite indexes.
 
 ### Automated Test Mapping
 - `TS-TF-001` -> `tests/test_smoke_support.py::test_make_test_dry_run_lists_unit_before_smoke`
@@ -223,6 +231,7 @@ Document the automated test framework scenarios for `doc-mcp`, including the exp
 - `TS-TF-021` -> `tests/test_harness.py::{test_load_config_uses_project_env_container_runtime,test_load_config_process_runtime_overrides_project_env}`
 - `TS-TF-022` -> `tests/test_packaging.py::{test_build_mcp_wheel_rewrites_and_installs_minimal_wheel,test_build_mcp_wheel_rewrites_real_repository_wheel}`
 - `TS-TF-023` -> `tests/test_harness.py::{test_create_run_dir_uses_unique_timestamped_names,test_create_run_dir_is_safe_for_parallel_processes}`
+- `TS-TF-024` -> `tests/test_crawl_cli.py::test_crawl_and_targeted_reindex_respect_seed_scope`
 
 ## Edge Cases
 - If Podman is installed but not usable in the current environment, rerun smoke tests with `CONTAINER_BIN=docker`.

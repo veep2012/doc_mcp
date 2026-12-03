@@ -4,6 +4,7 @@ import sqlite3
 import sys
 import types
 from collections import deque
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -2943,6 +2944,89 @@ def test_crawl_site_headful_preserves_query_start_url_and_indexes_query_links(
         "https://example.test/docs/guide?tab=api",
         "Guide",
     )
+
+
+# TS-TF-024 in documentation/test_scenarios/testing_framework_test_scenarios.md
+@pytest.mark.parametrize(
+    ("seed_path", "directory", "outside_path"),
+    [
+        ("/manual/welcome.html?lang=en", "/manual", "/manual-old/home.html"),
+        ("/manual/", "/manual", "/other/home.html"),
+        ("/manual.v1/", "/manual.v1", "/other/home.html"),
+    ],
+    ids=["file-seed", "directory-seed", "dotted-directory-seed"],
+)
+def test_crawl_and_targeted_reindex_respect_seed_scope(
+    monkeypatch, tmp_path, seed_path, directory, outside_path
+):
+    origin = "https://example.test"
+    start_url = origin + seed_path
+    seed_request = start_url.rstrip("/")
+    sibling = f"{origin}{directory}/home.html"
+    rejected = [
+        f"https://other.test{directory}/home.html",
+        origin + outside_path,
+        f"{origin}{directory}/unlisted.html",
+        f"{origin}{directory}/private.html",
+    ]
+    links = [sibling, *rejected]
+    visited = []
+
+    class FixturePage:
+        async def goto(self, url, *, wait_until, timeout):
+            visited.append(url)
+            self.url = url
+
+        async def title(self):
+            return "Manual"
+
+        async def content(self):
+            return "<html><body><main><h1>Manual</h1></main></body></html>"
+
+        async def query_selector(self, selector):
+            return None
+
+        async def eval_on_selector_all(self, selector, script):
+            return [{"href": url} for url in links] if self.url == seed_request else []
+
+    context = types.SimpleNamespace(new_page=AsyncMock(side_effect=FixturePage))
+    browser = types.SimpleNamespace(new_context=AsyncMock(return_value=context), close=AsyncMock())
+    playwright = AsyncMock()
+    monkeypatch.setitem(
+        sys.modules,
+        "playwright.async_api",
+        types.SimpleNamespace(async_playwright=lambda: playwright),
+    )
+    monkeypatch.setattr(crawl_cli, "launch_browser", AsyncMock(return_value=browser))
+
+    site = {
+        "name": "Manual",
+        "url": origin,
+        "index_file": str(tmp_path / "crawl.db"),
+        "crawl": {
+            "start_url": start_url,
+            "max_depth": 1,
+            "delay_seconds": 0,
+            "allow_patterns": ["*/home.html", "*/private.html"],
+            "deny_patterns": ["*/private.html"],
+        },
+    }
+    assert asyncio.run(crawl_cli.crawl_site_headful(site, headless=True))
+    assert visited == [seed_request, sibling]
+    assert get_page(site["index_file"], seed_request) is not None
+    assert get_page(site["index_file"], sibling) is not None
+
+    visited.clear()
+    site = {**site, "index_file": str(tmp_path / "reindex.db")}
+    results = asyncio.run(crawl_cli.reindex_selected_pages(site, links, headless=True))
+
+    assert visited == [sibling]
+    assert get_page(site["index_file"], sibling) is not None
+    assert results[0]["outcome"] == "indexed"
+    assert [result["url"] for result in results[1:]] == rejected
+    assert {(result["outcome"], result["reason_code"]) for result in results[1:]} == {
+        ("skipped", "out_of_scope")
+    }
 
 
 def test_crawl_site_headful_keeps_query_anchor_links_as_current_page_targets(

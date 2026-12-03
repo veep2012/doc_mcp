@@ -177,12 +177,13 @@ def test_build_mcp_wheel_rewrites_real_repository_wheel(tmp_path: Path):
         [
             sys.executable,
             "-c",
-            "from importlib.metadata import version; import docmcp.main; "
-            "print(version('doc-mcp-no-crawler'))",
+            "from importlib.metadata import version; from docmcp.main import main; "
+            "print(version('doc-mcp-no-crawler')); main()",
+            "--version",
         ],
         check=True,
         capture_output=True,
         text=True,
         env={"PATH": str(Path(sys.executable).parent), "PYTHONPATH": str(install_dir)},
     )
-    assert result.stdout.strip() == version
+    assert result.stdout.splitlines() == [version, f"docmcp-server {version}"]

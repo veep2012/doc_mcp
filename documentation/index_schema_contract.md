@@ -5,11 +5,12 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-10-04
-- Last Updated: 2026-10-04
-- Version: v1.4
+- Last Updated: 2026-12-03
+- Version: v1.5
 - Related Tickets: veep2012/doc_mcp#83
 
 ## Change Log
+- 2026-12-03 | v1.5 | Updated the compatible `doc_mcp` producer release to 1.1.5.
 - 2026-10-04 | v1.4 | Corrected the compatible `doc_mcp` release to 1.1.4, incremented the contract patch version, documented ordered embedding-model normalization and provenance, separated consumer requirements from repository verification, and added a validation checklist.
 
 ## Purpose
@@ -24,7 +25,7 @@ Explain how external tools can inspect indexes produced by `doc_mcp` without sta
 The JSON contract is the normative source for external consumers. The rules in this section explain guarantees consumers can rely on. Repository implementation details and test procedures below provide conformance evidence; they do not add requirements beyond the JSON contract.
 
 #### Format and versioning
-`schemas/index_schema_contract.json` is the canonical, UTF-8 JSON description of the indexes created by `init_db` and `rebuild_vector_index`. `contract_version` versions the contract itself; it follows semantic versioning, where a major version denotes breaking contract-format or index-format changes, a minor version denotes backward-compatible additions, and a patch version denotes clarifications that do not change validation. The current contract version is `1.0.4`. The top-level `schema_source` identifies the described artifact and producer, and `producer_version_field` points to the package version field. `doc_mcp_releases.compatible` identifies the `doc_mcp` release whose generated indexes this contract covers; that release is currently `1.1.4`.
+`schemas/index_schema_contract.json` is the canonical, UTF-8 JSON description of the indexes created by `init_db` and `rebuild_vector_index`. `contract_version` versions the contract itself; it follows semantic versioning, where a major version denotes breaking contract-format or index-format changes, a minor version denotes backward-compatible additions, and a patch version denotes clarifications that do not change validation. The current contract version is `1.0.4`. The top-level `schema_source` identifies the described artifact and producer, and `producer_version_field` points to the package version field. The `doc_mcp_releases.compatible` field identifies `1.1.5` as the producer release covered by this contract.
 
 The **keyword** format is unversioned: `keyword_index.schema_version` is `null`; the generated SQLite `user_version` is zero by default, not an embedded keyword schema version. The **vector** sidecar requires both SQLite `PRAGMA user_version = 2` and `vector_meta.schema_version = 2`. Older or incompatible sidecars must be rebuilt, not migrated by this contract.
 

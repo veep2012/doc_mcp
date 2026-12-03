@@ -39,10 +39,13 @@ def _load_version() -> str:
     except (FileNotFoundError, RuntimeError):
         pass
 
-    try:
-        return package_version("doc-mcp")
-    except PackageNotFoundError:
-        return "0.0.0"
+    for distribution in ("doc-mcp", "doc-mcp-no-crawler"):
+        try:
+            return package_version(distribution)
+        except PackageNotFoundError:
+            continue
+
+    return "0.0.0"
 
 
 __version__ = _load_version()

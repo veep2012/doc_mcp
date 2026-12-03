@@ -7,8 +7,8 @@
     "producer_version_field": "doc_mcp_releases.compatible"
   },
   "doc_mcp_releases": {
-    "compatible": "1.1.4",
-    "rule": "This contract describes the index formats produced by doc_mcp 1.1.4; compatibility with other releases must be verified and declared explicitly."
+    "compatible": "1.1.5",
+    "rule": "This contract describes the index formats produced by doc_mcp 1.1.5; compatibility with other releases must be verified and declared explicitly."
   },
   "keyword_index": {
     "schema_version": null,
