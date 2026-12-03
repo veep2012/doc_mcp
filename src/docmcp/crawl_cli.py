@@ -404,6 +404,9 @@ def _disallowed_reason(
     if pu.netloc != ps.netloc:
         return f"host '{pu.netloc}' is outside start host '{ps.netloc}'"
     start_path = ps.path.rstrip("/") or "/"
+    if Path(start_path).suffix:
+        # start_url points to a file (e.g. index.html): scope to its directory
+        start_path = start_path.rsplit("/", 1)[0] or "/"
     if not pu.path.startswith(start_path):
         return f"path '{pu.path or '/'}' is outside start path '{start_path}'"
     for pat in deny_patterns:
