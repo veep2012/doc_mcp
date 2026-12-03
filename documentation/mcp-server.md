@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-10-04
-- Version: v3.1
+- Last Updated: 2026-12-03
+- Version: v3.2
 
 ## Change Log
+- 2026-12-03 | v3.2 | Documented embedded version reporting for full and MCP-only wheels. Corrected search ordering, result limits, tool responses, and index access guidance.
 - 2026-10-04 | v3.1 | Linked the canonical machine-readable keyword and vector index schema contract.
 - 2026-08-15 | v3.0 | Consolidated packaged-version harness instructions in the dedicated harness testing guide and kept this reference as a cross-link.
 - 2026-08-02 | v2.3 | Added the packaged-wheel MCP version comparison harness, its safe configuration, fixtures, diagnostics, and CI usage.
@@ -61,10 +62,15 @@ python -m src.main
 
 ### Tool Behavior
 - `get_sites` lists each configured site and counts pages in its SQLite index.
-- `get_version` returns the MCP server name and code-embedded package version for runtime checks.
-- `list_pages` returns indexed page titles, URLs, and last crawled timestamps.
+- `get_version` returns the MCP server name and package version for runtime checks. Both `get_version` and `docmcp-server --version` use the version embedded when the full or MCP-only wheel was built. Source checkouts read the version from `pyproject.toml`.
+- Tool calls that accept a site name match it case-insensitively.
+- `list_pages` returns a Markdown list with the index path, page titles, URLs, and last crawled timestamps. An unknown site or empty index returns a plain-text message.
 - `search_docs` uses the site-level `search_engine` setting to choose keyword-only, vector-only, or hybrid search while preserving the current JSON response contract.
-- `fetch_page` returns the full Markdown content for a single indexed page.
+- `fetch_page` looks up the exact stored URL and returns the page title and Markdown content. An unknown site or missing URL returns a plain-text message.
+
+### Access To Indexed Content
+
+The stdio server serves configured indexes to its connected client using the server process's file permissions. The `auth_required` site setting controls browser authentication during ingestion. The MCP tools perform no per-caller authorization and use no saved browser session. Limit the server's configuration and filesystem access to the indexes you intend to share with the client.
 
 ### Search Contract
 `search_docs(site_name, query, limit=10)` returns a JSON string with this shape:
@@ -73,7 +79,7 @@ python -m src.main
 {
   "mode": "keyword",
   "vector_hits": 0,
-  "keyword_hits": 2,
+  "keyword_hits": 1,
   "results": [
     {
       "text": "Result snippet or chunk text",
@@ -87,12 +93,12 @@ python -m src.main
 ```
 
 Mode and fallback behavior:
-- `mode` is `"hybrid"` when the site is configured for hybrid search and both vector and keyword search contribute at least one unique merged result.
+- `mode` is `"hybrid"` when the site is configured for hybrid search and both vector and keyword search contribute at least one result after deduplication, before the final limit is applied.
 - `mode` is `"vector"` when vector search returns the only usable results for the response.
-- `mode` falls back to `"keyword"` when vector search cannot produce usable results, including missing, unreadable, stale, incompatible, empty, or fully deduplicated vector sidecars.
+- `mode` falls back to `"keyword"` when vector search returns no usable results, including when the sidecar is missing, unreadable, stale, incompatible, or empty.
 - `vector_hits` reflects the number of vector rows read before merge-time deduplication.
 - `keyword_hits` reflects the number of SQLite FTS5 matches returned for the query before merge-time deduplication.
-- `results` are merged deterministically with vector rows first (ordered by nearest-neighbor distance) and keyword rows second (ordered by existing FTS rank).
+- Hybrid search considers vector rows first during deduplication. It then sorts the merged results by descending score, with ties resolved by vector source first, then page URL, title, and text.
 - `search_engine: keyword` skips vector lookup entirely.
 - `search_engine: vector` still falls back to keyword results when vector search cannot answer, and includes an `error` object when the vector sidecar is missing, unreadable, stale, incompatible, or the embedding backend is unavailable.
 - `search_engine: hybrid` also includes the same `error` object when vector lookup degrades, while preserving keyword results when available.
@@ -104,10 +110,10 @@ Mode and fallback behavior:
 - Cross-source duplicates are removed deterministically using stable chunk/page-text identity, and the retained row keeps its original `source` label.
 - In hybrid mode, vector lookup failures are logged and the tool still falls back to keyword results when they are available.
 - Hybrid merge does not suppress distinct keyword snippets from the same page just because one vector chunk from that page was retained.
-- `limit` defaults to `10` and bounds the merged response.
+- `limit` defaults to `10` and is capped at `100`. A value of zero or less returns an empty response in `vector` mode for a vector-configured site, or in `keyword` mode for other sites.
 - `score` remains experimental and should be treated as an ordering hint, not as an absolute relevance measure.
 
-If no keyword results are available, the tool still returns valid JSON:
+A search with no usable results can return an empty result list. For example, a keyword search with no matches returns:
 
 ```json
 {
@@ -135,13 +141,13 @@ If the site name is unknown, the tool returns structured JSON with an `error` ob
 
 Successful search calls and empty-index search calls still return the base JSON search contract.
 
-When vector fallback is explicit, the response may also include:
+When vector fallback is explicit, the full search response includes an `error` object. Its `type` is one of `vector_index_missing`, `vector_index_unreadable`, `vector_index_stale`, `vector_index_schema_mismatch`, `vector_index_incompatible`, or `vector_backend_unavailable`. For example:
 
 ```json
 {
   "error": {
-    "type": "vector_index_missing | vector_index_unreadable | vector_index_stale | vector_index_schema_mismatch | vector_index_incompatible | vector_backend_unavailable",
-    "message": "Human-readable fallback reason"
+    "type": "vector_index_missing",
+    "message": "Vector search is enabled for 'Example Docs' but the sidecar is missing: /path/to/index/example.vec.db"
   }
 }
 ```
@@ -205,7 +211,7 @@ sites:
     index_file: "index/my_docs.db"
 ```
 
-Before crawling an authenticated site, run `docmcp-auth --site "My Docs"` and complete login manually in the visible browser, including any CAPTCHA, MFA, magic-link, or anti-bot steps. Headless crawling is available only after a valid session has been saved.
+For an authenticated site, use `docmcp-auth --site "My Docs"` to create or validate the saved session before crawling. A headless crawl can still prompt for login in a visible browser if the saved session needs renewal.
 
 If a site needs a manual setup window in the browser before crawling starts, add `crawl.start_delay_seconds` to that site and run the crawl headful.
 
@@ -263,7 +269,7 @@ Then ask Copilot Agent mode a documentation query that can use `search_docs` or 
 
 If the server does not appear, run `MCP: Open Workspace Folder MCP Configuration` and confirm that `.vscode/mcp.json` is valid JSON.
 
-If `get_sites` fails with a path under `.venv/lib/.../site-packages/config/sites.yaml`, the MCP server did not receive `CONFIG_FILE`. Reopen `MCP: List Servers`, stop and restart `docs-mcp`, then run `MCP: Show Installed Servers` or `MCP: List Servers` -> `docs-mcp` -> `Show Output` to confirm VS Code is using the workspace `.vscode/mcp.json` shown above.
+If the server reports a missing configuration file, check the expected path and runtime root in the startup error. Reopen `MCP: List Servers`, stop and restart `docs-mcp`, then run `MCP: Show Installed Servers` or `MCP: List Servers` -> `docs-mcp` -> `Show Output` to confirm VS Code is using the workspace `.vscode/mcp.json` shown above.
 
 ### Server Name
 - The server name defaults to `docs-mcp`.

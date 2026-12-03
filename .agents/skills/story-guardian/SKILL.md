@@ -1,6 +1,6 @@
 ---
 name: story-guardian
-description: Standardize story creation, refinement, and review against `documentation/_story_template.md`. Use when creating or updating parent stories, numbered sub-stories, acceptance criteria, or definitions of done.
+description: Standardize stories against `documentation/_story_template.md`, including converting GitHub tickets—especially technical-debt tickets—into executable parent or technical implementation stories.
 ---
 
 # Story Guardian
@@ -27,6 +27,32 @@ Use for any of the following:
 - Writing or tightening acceptance criteria.
 - Writing or tightening Definition of Done.
 - Reviewing existing story text for consistency.
+- Converting a GitHub issue or ticket into the repository story format.
+- Converting a technical-debt ticket into an executable technical implementation story.
+
+## GitHub Ticket Conversion
+
+When invoked with a GitHub issue URL, convert the ticket into a story unless the user
+explicitly requests a review. Use `story-check` for comparisons against implementation.
+
+- Read the issue through the GitHub MCP tools first, as required by repository instructions.
+- Treat the issue title, body, and explicitly stated acceptance criteria as the source intent.
+  Use comments only as supporting context unless the user explicitly asks to include them.
+- Preserve the original outcome and story number when present, but rewrite the content to
+  match `documentation/_story_template.md`.
+- Classify the source as a parent story, numbered sub-story, or technical implementation
+  story before selecting the output structure. Keep parent stories broad.
+- If the ticket represents technical debt, convert the debt's context and risk into a
+  concrete implementation problem, desired outcome, scope, proposed fix, acceptance
+  criteria, test plan, documentation sync, and short Definition of Done. The result must give the
+  engineering team enough detail to implement and verify the work.
+- Do not claim that deferred work is already implemented. Preserve unresolved constraints
+  as requirements, scope boundaries, or open questions.
+- Do not modify the GitHub issue, add comments, change labels, or change issue state.
+
+Return the converted story in one complete, copyable Markdown `md` block. Summarize the
+story type, normalized sections, and any suggested split in a short report after the block.
+Write a repository story file only when separately requested.
 
 ## Workflow (Required)
 
@@ -36,6 +62,8 @@ Choose one:
 - **Sub-story**
 - **Technical implementation story**
 - **Story review**
+- **GitHub ticket conversion** — use this when a GitHub ticket link is supplied and the
+  requested outcome is to rewrite the ticket into the repository story format.
 
 ### Step 2: Load the template and standards
 - Read `documentation/_story_template.md`.
@@ -45,10 +73,9 @@ Choose one:
   - `documentation/_documentation-index.md`
 
 ### Step 3: Pre-Development Reading
-- Before drafting or updating a story, read the minimal set of repository docs that describe the feature, workflow, or subsystem in scope.
-- Use only the docs that materially affect the story; do not load unrelated material.
-- If the story covers setup, runtime behavior, troubleshooting, or test flow, include the canonical docs for those areas in the reading list.
-- Record the selected docs in the story itself under `Pre-Development Reading`.
+- Before drafting or updating a story, read the minimal set of repository docs that define the feature or workflow.
+- Include canonical setup, runtime, troubleshooting, or test docs when the story covers those areas.
+- Record the selected docs under `Pre-Development Reading`.
 
 ### Step 4: Apply structure rules
 - Parent stories must contain a concise title and broad description.
@@ -63,7 +90,19 @@ Choose one:
 - Avoid embedding long task lists into the description.
 - Keep requirements or architecture detail in linked documents when the story becomes too dense.
 - Split stories when one story covers multiple independently deliverable outcomes.
-- For technical implementation stories, keep the template general-purpose and stage-oriented rather than scheduler-specific.
+- For technical implementation stories, keep the template general-purpose and stage-oriented.
+
+For technical-debt conversions specifically:
+
+- Translate the debt item's `Context`, `Impact/Risk`, and `Proposed Fix` into the story's
+  `Context`, `Problem`, `Desired Outcome`, `Scope`, and `Proposed Fix` sections.
+- Turn the debt item's `Acceptance Signal` into story-specific acceptance criteria and
+  verification evidence.
+- Add concrete repository paths to `Pre-Development Reading`, `Test Plan`, and
+  `Documentation Sync` when the ticket identifies them or repository inspection supports
+  them.
+- Keep the debt record as a reference to the deferred discovery; do not use the story to
+  silently broaden unrelated product scope.
 
 ### Step 6: Report result
 State one outcome:
@@ -77,3 +116,6 @@ Always report:
 - Story type handled
 - Template sections created or normalized
 - Whether the story remains broad enough or should be split
+- For GitHub ticket conversion, state that the ticket was converted, identify whether it
+  became a parent, sub-story, or technical implementation story, and confirm that no
+  GitHub resource was modified.

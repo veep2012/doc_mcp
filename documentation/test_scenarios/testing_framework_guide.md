@@ -5,11 +5,12 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers and external QA
 - Created: 2026-07-26
-- Last Updated: 2026-07-26
-- Version: v0.1
+- Last Updated: 2026-12-03
+- Version: v0.2
 - Related Documents: [Testing Framework Test Scenarios](testing_framework_test_scenarios.md)
 
 ## Change Log
+- 2026-12-03 | v0.2 | Documented smoke artifact retention and the file-seed reindex artifacts.
 - 2026-07-26 | v0.1 | Added the external-QA guide for the pytest framework, repository layout, commands, shared helpers, and smoke-test diagnostics.
 
 ## Purpose
@@ -201,20 +202,20 @@ Each smoke test creates its own temporary runtime root. The test environment is 
 └── storage/              # reserved for session state when needed
 ```
 
-The root is cleaned up at Python process exit through `atexit`. While a test process is running, use the printed `runtime_root` and `log_file` paths to inspect evidence. Preserve relevant log output in the QA report before rerunning if the next run may replace the evidence.
+The root is cleaned up at Python process exit through `atexit` by default. To keep it after the run, use `SMOKE_KEEP_ARTIFACTS=1 make test-smoke`. The checked-in CI workflow uses this setting and uploads `.local/smoke/`. Use the printed `runtime_root` and `log_file` paths to find the run evidence.
 
-Smoke configuration normally uses paths relative to `DOC_MCP_HOME`. The crawl smoke test sets `auth_required: false`, uses a temporary HTTP site, and writes `index/smoke.db`. The MCP smoke test writes `index/prepared.db` and validates JSON fields including `mode`, hit counts, title, URL, and result source.
+Smoke configuration normally uses paths relative to `DOC_MCP_HOME`. The crawl smoke cases set `auth_required: false`, use a temporary HTTP site, and write `index/smoke.db`. The file-seed case also runs targeted reindex into `index/reindex.db`. The MCP smoke test writes `index/prepared.db` and validates JSON fields including `mode`, hit counts, title, URL, and result source.
 
 ### Where to See E2E Results and Logs
 
 - The pytest process prints the pass/fail summary and assertion traceback in the terminal. Use `-s` to show live diagnostic output instead of pytest's normal output capture.
 - Smoke tests print a `[smoke]` context block containing the test type, site, runtime root, index path, and log path. The exact temporary path from this block is the source of truth for the current run.
-- Crawl smoke writes subprocess stdout and stderr to `<runtime_root>/logs/crawl.log`.
+- Crawl smoke writes subprocess stdout and stderr to `<runtime_root>/logs/crawl.log`. The file-seed case also writes `<runtime_root>/logs/reindex.log`.
 - MCP smoke writes the MCP server stderr stream to `<runtime_root>/logs/mcp.log`.
 - Generated databases are under `<runtime_root>/index/`; they are useful for local inspection while the pytest process is alive but are not test reports.
 - There is no permanent JUnit or HTML report configured by default. Redirect terminal output when a durable text record is needed, for example: `make test-smoke 2>&1 | tee e2e-test-run.log`.
 
-Because `smoke_support` registers cleanup with `atexit`, the temporary smoke directory is normally removed when pytest exits. Copy the needed log or capture the terminal output before ending the process. If a run is interrupted, a leftover `.local/smoke/` directory may remain and can be inspected after the fact.
+With default cleanup, capture terminal output if you need a record after pytest exits. An interrupted run can leave a directory under `.local/smoke/`.
 
 ### Canonical Helper Import Contract
 
@@ -261,6 +262,7 @@ Useful environment details are the operating system, Python version, pytest vers
 - [Testing Framework Test Scenarios](testing_framework_test_scenarios.md)
 - [Manual Test Scenarios](manual-test-scenarios.md)
 - [Makefile](../../Makefile)
+- [CI workflow](../../.github/workflows/ci.yml)
 - [pytest.ini](../../pytest.ini)
 - [Test support helpers](../../tests/support/test_support.py)
 - [Smoke support helpers](../../tests/support/smoke_support.py)

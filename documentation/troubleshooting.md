@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-07-29
-- Version: v1.16
+- Last Updated: 2026-12-03
+- Version: v1.17
 
 ## Change Log
+- 2026-12-03 | v1.17 | Aligned site lookup, search fallback, and PDF troubleshooting with runtime behavior.
 - 2026-07-29 | v1.16 | Added proxy and DNS troubleshooting for authenticated PDF downloads.
 - 2026-07-26 | v1.15 | Clarified MCP smoke-test prerequisites and optional dependency gate behavior.
 - 2026-07-19 | v1.14 | Added PDF download-endpoint, HTTP-response, redirect-policy, and targeted-reindex failure guidance; documented optional runtime dependency skips during default test collection.
@@ -38,7 +39,7 @@ List the most common failure modes for `doc-mcp` and the first corrective step f
 
 ## Design / Behavior
 ### The Server Cannot Find My Site
-- Confirm the site name matches exactly what is in `config/sites.yaml`.
+- Confirm the site name matches the configured entry in `config/sites.yaml`. Site lookup is case-insensitive.
 - Use `docmcp-auth --list` or `docmcp-crawl --list` to verify the configured sites.
 
 ### Authentication Keeps Repeating
@@ -61,13 +62,13 @@ List the most common failure modes for `doc-mcp` and the first corrective step f
 - Make sure the query terms actually exist in the indexed Markdown.
 
 ### Search Falls Back From Vector To Keyword
-- `search_docs` now treats vector lookup as best-effort and keeps returning valid JSON when the vector sidecar is missing, unreadable, stale, incompatible, or empty.
+- `search_docs` falls back to keyword lookup when the vector sidecar is missing, unreadable, stale, incompatible, or empty.
 - If the response includes an `error` object such as `vector_index_missing`, `vector_index_stale`, `vector_index_schema_mismatch`, or `vector_index_incompatible`, rebuild the sidecar with `docmcp-vectorize --site "My Docs"` after confirming the crawl index is current.
 - `vector_index_stale` is based on durable crawl fingerprints, not file mtimes. If the crawl content or crawl timestamp changes, rebuild the sidecar.
 - `vector_index_schema_mismatch` means the sidecar header or stored schema version is too old or too new for the current runtime contract; `docmcp-vectorize` recreates the sidecar with the current schema.
 - `vector_index_incompatible` can also mean the site config is missing a usable `index_file`, the embedding model changed, or the sidecar is missing required runtime metadata.
 - Rebuild the sidecar after changing `vectorizer.embedding_model` or replacing the site's `index_file`.
-- In hybrid mode, the same fallback reason is logged and also attached to the JSON response when the SQLite index can answer.
+- Hybrid search logs vector lookup failures and includes the error in its JSON response even when the keyword lookup also returns no results.
 
 ### Pages Look Truncated
 - The crawler tries several page containers, but some sites still expose incomplete content to automation.
@@ -100,7 +101,7 @@ List the most common failure modes for `doc-mcp` and the first corrective step f
 - PDF detection does not require the URL to end in `.pdf`; download endpoints are also recognized when the response has `Content-Type: application/pdf`.
 - If a `.pdf` URL returns a non-2xx response or a non-PDF response, it is rejected and not indexed. Check the HTTP status and response headers in the server or site logs.
 - PDF redirects obey `crawl.redirect_policy`: intermediate 3xx responses are ignored while the terminal response is captured; use `final` to index the landing URL, `requested` to retain the original URL, or `skip` to load but not index redirected PDFs.
-- In targeted reindex mode, extraction failures appear as `reason_code=pdf_error`; the command continues with other selected URLs. Use the final reason breakdown to distinguish PDF failures from navigation or database failures.
+- In targeted reindex mode, check the final reason breakdown. A direct `.pdf` extraction failure is reported as `pdf_error`. A failure extracting a PDF detected by response content type after browser navigation is reported as `parse_error`.
 - PDF downloads use the configured `playwright.launch.proxy` and the browser context's saved storage state. If the error includes `ENOTFOUND`, confirm the proxy can resolve the PDF hostname, the proxy server is configured for the site, and authentication is current by re-running `docmcp-auth --site "My Docs" --force`.
 
 ### Windows Playwright Module Is Missing
@@ -126,15 +127,15 @@ List the most common failure modes for `doc-mcp` and the first corrective step f
 - `src/docmcp/main.py` reconfigures stdout and stderr to UTF-8.
 - If a terminal still renders poorly, use a modern terminal emulator and ensure the virtual environment is active.
 
-### VS Code MCP Looks In `site-packages/config/sites.yaml`
-- The VS Code MCP process did not receive `CONFIG_FILE`.
+### VS Code MCP Looks In The Wrong Workspace
+- When `DOC_MCP_HOME` is unset, the server resolves relative configuration and runtime paths from its working directory.
 - Set `CONFIG_FILE` and `DOC_MCP_HOME` in `.vscode/mcp.json`.
 - Restart the `docs-mcp` server from `MCP: List Servers` after saving `.vscode/mcp.json`.
 
 ### Server Fails During Startup Configuration
 - Missing `config/sites.yaml` or an empty `sites:` list stops `docmcp-server` before it accepts MCP traffic.
 - Create the runtime workspace with `mkdir -p config storage index`, put `sites.yaml` under `config/`, and pass `DOC_MCP_HOME` plus `CONFIG_FILE` through the MCP client environment.
-- Site-specific output directories are created when that site is authenticated, crawled, or queried, so one unused site's paths do not block server startup.
+- Authentication and crawling create their output directories as needed. The MCP server reads indexes without creating missing database files.
 - For VS Code, check the `docs-mcp` output from `MCP: List Servers` to see the exact startup configuration error.
 
 ### Podman Smoke Runtime Is Stale Or Unreachable

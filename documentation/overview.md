@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-10-04
-- Version: v1.5
+- Last Updated: 2026-12-03
+- Version: v1.6
 
 ## Change Log
+- 2026-12-03 | v1.6 | Clarified which sites need a session and distinguished HTML and PDF processing.
 - 2026-10-04 | v1.5 | Corrected the architecture flow to show that vectorization is optional and can run separately or be chained after a successful crawl.
 - 2026-05-21 | v1.3 | Clarified the full MCP tool surface and the runtime env resolution behavior.
 - 2026-05-20 | v1.2 | Noted the current CLI version/help behavior and the source-tree versus installed command model.
@@ -32,6 +33,7 @@ Describe the end-to-end runtime shape of `doc-mcp`: authenticate to a documentat
 flowchart TD
   A["docmcp-auth"] --> B["storage/<site>.json"]
   B --> C["docmcp-crawl"]
+  P["Public site"] --> C
   C --> D["index/<site>.db"]
   C --> V["docmcp-vectorize (optional)"]
   V --> D2["index/<site>.vec.db"]
@@ -53,9 +55,9 @@ flowchart TD
 
 ### Data Flow
 1. The user configures a site in `config/sites.yaml`.
-2. The user authenticates once with `docmcp-auth`.
-3. The crawler reuses the saved session if it is still valid.
-4. Each crawled page is normalized, converted to Markdown, and written to SQLite.
+2. For a site that requires authentication, `docmcp-auth` saves a browser session or validates the existing one. The crawler can also perform this step before starting.
+3. The crawler opens the site and reuses a saved session when available.
+4. The crawler stores normalized page URLs with converted HTML or extracted PDF text in SQLite.
 5. The vectorizer can optionally build a local vector sidecar from the crawl index.
 6. The MCP server reads from SQLite and, when available, the vector sidecar to return site lists, page lists, search results, or page content to AI clients.
 
@@ -67,9 +69,8 @@ flowchart TD
 - Local secrets and overrides: `.env`
 
 ## Edge Cases
-- If authentication expires mid-flow, the crawler stops and asks for re-authentication.
+- If an HTML page lands on a login-like URL during a crawl, the crawler stops and asks for re-authentication.
 - If `markdownify` is missing, the crawler falls back to plain text extraction.
-- If a page redirects to login, the session is treated as invalid.
 
 ## References
 - [authentication.md](authentication.md)

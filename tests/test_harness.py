@@ -696,13 +696,14 @@ def test_server_command_uses_minimal_requirements_profile(tmp_path: Path):
 
 def test_mcp_profile_includes_vector_runtime_without_crawler_extras():
     """TS-TF-013: MCP-only harness installs vector lookup dependencies."""
-    requirements = (REPO_ROOT / "requirements-mcp.txt").read_text(encoding="utf-8")
+    requirements = (REPO_ROOT / "requirements-mcp.txt").read_text(encoding="utf-8").splitlines()
+    full_requirements = (REPO_ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
 
-    assert "fastembed==0.8.0" in requirements
-    assert "sqlite-vec==0.1.9" in requirements
-    assert "playwright" not in requirements
-    assert "markdownify" not in requirements
-    assert "pypdf" not in requirements
+    for package in ("fastembed", "sqlite-vec"):
+        full_pin = next(line for line in full_requirements if line.startswith(f"{package}=="))
+        assert full_pin in requirements
+    package_names = {line.partition("==")[0] for line in requirements}
+    assert package_names.isdisjoint({"playwright", "markdownify", "pypdf"})
 
 
 def test_mcp_wheel_metadata_reads_the_shared_requirements_profile(tmp_path: Path):

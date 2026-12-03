@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-07-05
-- Version: v1.8
+- Last Updated: 2026-12-03
+- Version: v1.9
 
 ## Change Log
+- 2026-12-03 | v1.9 | Added MCP-only wheel installation and clarified virtual environment selection, installed commands, and the development lockfile's Python requirement.
 - 2026-07-05 | v1.8 | Replaced the Playwright Chromium setup command with the dependency-installing `--with-deps chromium` form in the local and installed setup flows.
 - 2026-05-20 | v1.7 | Aligned source-tree and installed command guidance with the current CLI wrappers and version/help behavior.
 - 2026-04-27 | v1.6 | Clarified optional Make setup, Playwright installation, and optional editable install for source-tree development.
@@ -29,7 +30,7 @@ Provide the shortest path to a working local environment for `doc-mcp`, includin
 
 ## Design / Behavior
 ### Prerequisites
-- Python 3.11 or newer
+- Python 3.11 or newer. The development setup uses a locked Soup Sieve release that requires Python 3.11.5 or newer.
 - GNU Make, optional but recommended for the fastest setup path
 - A Playwright browser installation for each engine configured by a site (Chromium by default)
 
@@ -42,7 +43,7 @@ This creates `.venv`, installs project dependencies, installs dev dependencies, 
 
 For a configured Firefox or WebKit site, also install that engine: `python -m playwright install --with-deps firefox` or `python -m playwright install --with-deps webkit`.
 
-If you prefer a different virtual environment directory, set `DOC_MCP_VENV` before running the setup commands and substitute that directory consistently in the activation step.
+To use a different virtual environment directory, follow the manual setup below with `DOC_MCP_VENV` set to that path.
 
 Activate the virtual environment before running project commands:
 
@@ -56,7 +57,7 @@ On Windows PowerShell:
 .venv\Scripts\Activate.ps1
 ```
 
-The source-tree compatibility wrappers work without installing the package itself. If you want the `docmcp-auth`, `docmcp-crawl`, and `docmcp-server` console commands, install the project in editable mode:
+The source-tree compatibility wrappers work without installing the package itself. To use the `docmcp-auth`, `docmcp-crawl`, `docmcp-vectorize`, and `docmcp-server` console commands, install the project in editable mode.
 
 ```bash
 pip install -e .
@@ -119,7 +120,7 @@ python -m pip show playwright
 python -m playwright --version
 ```
 
-### Build And Install A Wheel On Another Environment
+### Build And Install The Full Wheel
 If you want to package `doc-mcp` in one environment and install it in another, build a wheel and copy it across:
 
 1. Build the wheel from the repository root:
@@ -151,6 +152,17 @@ docmcp-crawl --help
 docmcp-server
 ```
 
+### Install The MCP-Only Wheel
+
+After creating `.venv` in the source checkout, run `make wheel` to build the full and MCP-only wheels. Copy the `doc_mcp_no_crawler` wheel to the target environment. Keep the original filename and substitute the version you built in these commands.
+
+```bash
+python -m pip install /path/to/doc_mcp_no_crawler-1.1.5-py3-none-any.whl
+docmcp-server --version
+```
+
+The MCP-only wheel exposes `docmcp-server` and uses the pinned dependencies in `requirements-mcp.txt`. It serves prebuilt SQLite indexes and vector sidecars without a Playwright browser installation. Use the full wheel to authenticate, crawl, or build vector sidecars. See [server startup and configuration](mcp-server.md) for the target runtime.
+
 ## Edge Cases
 - If `make` is not available, use the manual setup commands.
 - If the virtual environment is not active, the CLI commands will use whatever Python is on `PATH`.
@@ -160,8 +172,10 @@ docmcp-server
 ## References
 - [README.md](../README.md)
 - [pyproject.toml](../pyproject.toml)
+- [Makefile](../Makefile)
 - [requirements.txt](../requirements.txt)
 - [requirements-dev.txt](../requirements-dev.txt)
+- [requirements-mcp.txt](../requirements-mcp.txt)
 - [auth_cli.py](../auth_cli.py)
 - [crawl_cli.py](../crawl_cli.py)
 - [src/docmcp/main.py](../src/docmcp/main.py)

@@ -82,6 +82,8 @@ def build_mcp_wheel(source: Path, output_dir: Path, requirements_file: Path | No
         if not new_name.endswith(".dist-info/RECORD"):
             renamed[new_name] = data
 
+    renamed["docmcp/_version.py"] = f"VERSION = {mcp_version!r}\n".encode("utf-8")
+
     record_name = next(name for name in renamed if name.endswith(".dist-info/WHEEL")).replace(
         "/WHEEL", "/RECORD"
     )

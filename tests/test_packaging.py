@@ -1,6 +1,9 @@
 import base64
 import hashlib
+from importlib.metadata import distributions
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -64,6 +67,7 @@ def test_build_mcp_wheel_rewrites_and_installs_minimal_wheel(tmp_path: Path):
         }
     assert "doc_mcp_no_crawler-1.2.3.dist-info/METADATA" in members
     assert all("doc_mcp-1.2.3.dist-info" not in name for name in members)
+    assert members["docmcp/_version.py"] == b"VERSION = '1.2.3'\n"
 
     metadata = members["doc_mcp_no_crawler-1.2.3.dist-info/METADATA"].decode()
     assert "Name: doc-mcp-no-crawler\n" in metadata
@@ -114,7 +118,6 @@ def test_build_mcp_wheel_rewrites_real_repository_wheel(tmp_path: Path):
     """TS-TF-022: Rewrite and install a wheel produced by the repository build backend."""
     source_dir = tmp_path / "source-dist"
     output_dir = tmp_path / "mcp-dist"
-    install_dir = tmp_path / "install"
     repository = Path(__file__).resolve().parents[1]
     requirements = repository / "requirements-mcp.txt"
     version = tomllib.loads((repository / "pyproject.toml").read_text(encoding="utf-8"))["project"][
@@ -149,34 +152,63 @@ def test_build_mcp_wheel_rewrites_real_repository_wheel(tmp_path: Path):
         assert f"doc_mcp_no_crawler-{version}.dist-info/RECORD" in names
         metadata = archive.read(metadata_name).decode()
     assert "Name: doc-mcp-no-crawler\n" in metadata
-    assert "Requires-Dist: mcp==1.28.1\n" in metadata
-    assert "Requires-Dist: playwright" not in metadata
+    expected_dependencies = [
+        f"Requires-Dist: {pin}"
+        for line in requirements.read_text(encoding="utf-8").splitlines()
+        if (pin := line.partition("#")[0].strip())
+    ]
+    assert [
+        line for line in metadata.splitlines() if line.startswith("Requires-Dist: ")
+    ] == expected_dependencies
 
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "--no-deps",
-            "--target",
-            str(install_dir),
-            str(output),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "unrelated-project"\nversion = "9.0.0"\n',
+        encoding="utf-8",
     )
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from importlib.metadata import version; import docmcp.main; "
-            "print(version('doc-mcp-no-crawler'))",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-        env={"PATH": str(Path(sys.executable).parent), "PYTHONPATH": str(install_dir)},
-    )
-    assert result.stdout.strip() == version
+    targets = {
+        "doc-mcp": (source_wheels[0], "doc-mcp-no-crawler"),
+        "doc-mcp-no-crawler": (output, "doc-mcp"),
+    }
+    for name, (wheel, other_name) in targets.items():
+        install_dir = tmp_path / name
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--no-deps",
+                "--target",
+                str(install_dir),
+                str(wheel),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        installed = {dist.name: dist.version for dist in distributions(path=[install_dir])}
+        assert installed == {name: version}
+
+        metadata_name = other_name.replace("-", "_") + "-0.99.0.dist-info"
+        outside_dir = tmp_path / f"{name}-outside"
+        for directory in (install_dir, outside_dir):
+            older_metadata = directory / metadata_name
+            older_metadata.mkdir(parents=True)
+            (older_metadata / "METADATA").write_text(
+                f"Metadata-Version: 2.1\nName: {other_name}\nVersion: 0.99.0\n",
+                encoding="utf-8",
+            )
+
+        scripts_path = os.pathsep.join(str(install_dir / subdir) for subdir in ("bin", "Scripts"))
+        server_script = shutil.which("docmcp-server", path=scripts_path)
+        assert server_script is not None, "pip did not install the docmcp-server console script"
+        python_path = os.pathsep.join(str(path) for path in (install_dir, outside_dir))
+        result = subprocess.run(
+            [server_script, "--version"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONPATH": python_path},
+        )
+        assert result.stdout.strip() == f"docmcp-server {version}", name

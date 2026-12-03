@@ -5,7 +5,7 @@ playwright==1.61.0
 markdownify==1.2.3
 
 # MCP Server
-mcp==1.29.1
+mcp==1.30.0
 
 # Config
 PyYAML==6.0.3
@@ -14,10 +14,10 @@ PyYAML==6.0.3
 python-dotenv==1.2.2
 
 # Embeddings
-fastembed==0.8.0
+fastembed==0.9.1
 
 # Local vector index
 sqlite-vec==0.1.9
 
 # PDF text extraction
-pypdf==6.19.0
+pypdf==6.21.4

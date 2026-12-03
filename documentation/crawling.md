@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-10-04
-- Version: v2.6
+- Last Updated: 2026-12-03
+- Version: v2.7
 
 ## Change Log
+- 2026-12-03 | v2.7 | Documented file and directory seed matching, including parent landing pages, versioned directories without a trailing slash, redirect scope checks, and query handling for landing URLs. Clarified targeted selection, PDF failure codes, and whole-index vector rebuilds.
 - 2026-10-04 | v2.6 | Clarified that targeted URL inputs are normalized and deduplicated before crawling starts.
 - 2026-07-19 | v2.4 | Documented PDF detection by URL or response content type, authenticated fetching, PDF redirect policies, and failure handling in crawl and targeted reindex flows.
 - 2026-07-16 | v2.3 | Documented configured browser installation and missing-browser recovery.
@@ -89,10 +90,10 @@ docmcp-crawl --version
 - Crawls use the site's `playwright` browser, launch options, and context options; Chromium remains the default when the block is absent. `--headless`, saved storage state, and `crawl.ignore_https_errors` remain runtime-controlled.
 - The selected browser must be installed through Playwright before crawling. If it is missing, the CLI reports the browser and prints the matching install command.
 - If `auth_required` is true for the site, the crawl command authenticates before crawling and reuses any still-valid saved session.
-- It starts from `crawl.start_url` and preserves that URL exactly as configured, including any query string.
-- If `crawl.start_delay_seconds` is set and the crawl is running headful, it loads the start page first, then waits so you can finish any manual setup in the browser before crawling begins.
+- It uses `crawl.start_url` for initial navigation and keeps any query string.
+- If `crawl.start_delay_seconds` is positive and the crawl is running headful, it loads the start page first and waits for manual setup. The browser location at the end of the wait becomes the initial page. Discovered links still use the configured seed for scope checks.
 - It uses breadth-first traversal up to `crawl.max_depth`.
-- If `--pages` or `--pages-file` is provided, the crawl command switches to targeted reindex mode and processes only those explicit URLs.
+- The crawl command switches to targeted reindex mode when `--pages` or `--pages-file` supplies at least one URL. A pages file is read as UTF-8, with blank lines and lines starting with `#` ignored.
 - `--pages` and `--pages-file` values are merged in order, then normalized and deduplicated before the batch-size limits are checked.
 - An empty selected-pages list means the command keeps the normal crawl path.
 - The CLI warns when a targeted batch reaches 100 pages or more because large selected-page runs can behave like a near-full crawl and are more expensive for SQLite-backed runs.
@@ -100,21 +101,21 @@ docmcp-crawl --version
 - It normalizes URLs by stripping fragments.
 - It skips discovered links that contain a query string when `crawl.ignore_query_links` is `true`.
 - It crawls and indexes discovered query links as distinct URLs when `crawl.ignore_query_links` is `false`.
-- It restricts crawling to the same host and the same starting path prefix.
+- Link discovery and targeted reindex compare the URL host and port with the configured seed. A seed without a trailing slash uses its containing directory when it has a recognized file extension (`.asp`, `.aspx`, `.cfm`, `.htm`, `.html`, `.jsp`, `.md`, `.pdf`, `.php`, `.rst`, `.shtml`, `.txt`, or `.xhtml`). Extension matching is case-insensitive. With `/manual/welcome.html?lang=en`, the parent landing page `/manual/` and descendants such as `/manual/guide.html` match. A page under `/manual-old/` is skipped. Other seeds, including `/manual/v1.2` and `/manual/v1.2/`, use the literal path prefix with trailing slashes stripped.
 - It indexes linked PDFs as documentation documents.
 - It skips static assets such as images, fonts, CSS, JavaScript, and archives.
 - It optionally skips discovered query links and anchor-only links independently.
 - It applies `allow_patterns` and `deny_patterns`.
 - Targeted reindex mode validates each selected URL against the same host/path, allow-list, deny-list, and static-asset rules before navigation; PDF URLs are supported through both `--pages` and `--pages-file`.
-- After navigation, targeted reindex checks the landed URL again and skips it as `out_of_scope` if the redirect escaped the allowed host/path policy.
+- For selected URLs without a `.pdf` suffix, targeted reindex checks the browser landing URL against the host, path, and allow/deny rules before indexing. A landing URL that fails those checks is skipped as `out_of_scope`. Direct `.pdf` targets apply the scope check to the requested URL and use `crawl.redirect_policy` to determine how to index the final response.
 - Targeted reindex results include a stable `reason_code` for skipped and failed pages. Current codes include `out_of_scope`, `asset_url`, `navigation_error`, `parse_error`, `pdf_error`, `db_error`, `login_redirect`, and `redirect_policy_skip`.
 - Targeted reindex prints a machine-readable reason breakdown line at the end of the run so tests and automation can assert failure classes without parsing free-form error text.
 - Targeted reindex writes each page independently through SQLite, so a later page failure does not roll back pages that were already indexed successfully.
 - It waits `delay_seconds` between pages; the value must be a finite number greater than or equal to 0.
 - It can wait `start_delay_seconds` after the start page loads only in headful mode; the value must be a finite number greater than or equal to 0.
 - It stops if it detects a redirect to a login page.
-- If a page redirects to another canonical URL, the crawler indexes the final normalized URL, preserving its query string for pages that were actually crawled.
-- It applies `crawl.redirect_policy` when navigation lands on a different URL than the one that was requested.
+- The crawler compares normalized requested and landing URLs when applying `crawl.redirect_policy`. With `crawl.ignore_query_links: true`, the full crawl strips landing query strings from HTML pages except when processing a seed with a query string. Targeted reindex preserves HTML landing query strings.
+- In a full crawl, `crawl.redirect_policy` determines whether a redirect landing page is indexed and which URL is stored. Link discovery from the landing page still uses the configured seed's scope.
 - `crawl.redirect_policy: final` indexes the final normalized landing URL and preserves the current default behavior.
 - `crawl.redirect_policy: requested` stores the original requested URL in the index while still crawling the landing page content.
 - `crawl.redirect_policy: skip` skips indexing redirected pages but still loads the page, extracts its content, and discovers its links before continuing normal handling for pages that do not redirect.
@@ -140,7 +141,7 @@ docmcp-crawl --version
 - Repeated crawls update existing rows by URL, so re-running the crawler refreshes pages in place.
 - Targeted reindex uses the same page capture and `upsert_page` path as the full crawler, so selected URLs refresh existing rows in place without touching non-selected pages.
 - Crawling does not write vector data during page fetches. The local vector sidecar can be built later by `docmcp-vectorize` from the completed SQLite crawl index, or chained immediately afterward with `docmcp-crawl --vectorize`.
-- Vector refresh remains a full rebuild over the crawl index; page-only vector revectorization is intentionally deferred.
+- Vector refresh always rebuilds the sidecar from the full keyword index.
 - If you run `docmcp-crawl --debug --vectorize`, the chained vectorizer inherits the same debug mode and emits chunk-level diagnostics instead of page-only progress.
 - Standalone vectorizer runs keep page-level progress unless you add `--debug`.
 
@@ -158,24 +159,20 @@ docmcp-crawl --version
 - A site can be crawled again after content changes without creating duplicate rows.
 - You can refresh a small set of known pages without re-running link discovery by passing `--pages` or `--pages-file`.
 - A crawl can succeed without any vector sidecar present; run the vectorizer explicitly when you want to refresh semantic-search data, or pass `--vectorize` to chain the refresh after a successful crawl.
-- There is no page-only vector update path yet; the vector sidecar still requires a full rebuild from the crawl index.
 - If a session expires during a crawl, the crawler stops and tells you to re-authenticate.
 - Anchor-heavy documentation sites remain indexed as canonical pages instead of fragment-only records.
 - Query-driven documentation can opt into separate records for distinct query URLs by setting `crawl.ignore_query_links: false`.
-- Redirected navigation is indexed using the final page URL, not the original requested URL.
-- Redirected navigation defaults to indexing the final page URL, but `crawl.redirect_policy` can preserve the requested URL or skip redirected pages from indexing while still crawling the loaded page.
 - If you need time to click around in the browser before crawling starts, use `crawl.start_delay_seconds` in headful mode instead of increasing `delay_seconds`.
 
 ## Edge Cases
 - PDFs are documentation content rather than static assets; other static resources remain filtered out before indexing so they do not pollute search results.
-- Targeted reindex skips selected URLs that resolve outside the configured host/path, fail the allow/deny rules, or point to static assets.
-- If the saved session becomes invalid while crawling, the run should stop rather than continue with partial content.
+- Targeted reindex skips requested URLs outside the configured host/path, excluded by the allow/deny rules, or pointing to static assets. See [Crawl Behavior](#crawl-behavior) for the landing URL checks.
+- If HTML navigation lands on a login-like URL, the crawler stops the run. Pages already written to the index remain available.
 - If a site uses fragment-heavy URLs, canonicalization strips the fragment before storage.
-- If a site needs query-based pages, `crawl.ignore_query_links` must be set to `false`; otherwise discovered query links are skipped while the configured `crawl.start_url` keeps its query string exactly as configured.
+- If a site needs to discover query-based pages, set `crawl.ignore_query_links` to `false`. The configured start URL keeps its query string in either case.
 - `crawl.start_delay_seconds` is ignored in headless mode.
 - If redirect behavior is surprising, check the debug trace for both the requested URL, the normalized landing URL, and the redirect policy line that was applied.
-- For a PDF download endpoint, use `--debug` to confirm the requested URL, response classification, extraction result, and any redirect-policy decision. A PDF extraction failure is reported for that page while normal crawling continues with later pages; targeted reindex reports the page with reason code `pdf_error` and continues with the remaining selections.
-- Incremental page-only vector updates are deferred technical debt and should not be assumed by operators or test scenarios.
+- For a PDF download endpoint, use `--debug` to inspect response classification and extraction errors. Targeted reindex reports extraction failures for direct `.pdf` selections as `pdf_error`. If browser navigation discovers the PDF by response content type, the extraction failure is reported as `parse_error`. Other selected pages still run.
 
 ## References
 - [crawl_cli.py](../crawl_cli.py)

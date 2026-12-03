@@ -22,7 +22,7 @@ make local-venv
 
 `make local-venv` creates and populates `.venv`, but activation still has to be run in your current shell.
 
-If you want a different virtual environment directory, set `DOC_MCP_VENV` before following the setup commands and substitute that path consistently in your shell.
+To use a different virtual environment directory, set `DOC_MCP_VENV` and follow the manual setup below.
 
 If `make` is not available, create the environment directly:
 
@@ -48,8 +48,8 @@ python -m playwright install --with-deps chromium
 ```
 
 The development checkout can run through source-tree wrappers, so editable
-install is not required. If you want the `docmcp-auth`, `docmcp-crawl`, and
-`docmcp-server` console commands in this environment, run this after activating
+install is not required. To use the `docmcp-auth`, `docmcp-crawl`, `docmcp-vectorize`,
+and `docmcp-server` console commands, run this after activating
 `.venv`:
 
 ```bash
@@ -128,15 +128,16 @@ make harness
 ```
 
 The harness runs `python -m docmcp.harness` through the project virtual
-environment. It uses `CONTAINER_BIN` with the same precedence as smoke tests;
-for example, run `make CONTAINER_BIN=docker harness` when Docker is preferred.
+environment. A process or Make `CONTAINER_BIN` override takes precedence over
+the repository `.env` and `.env-harness` settings. Run
+`make CONTAINER_BIN=docker harness` to use Docker.
 See the [dedicated harness testing guide](documentation/harness_testing.md) for
 fixture setup, examples, artifacts, CI, and troubleshooting details, and the
 [MCP server reference](documentation/mcp-server.md) for the runtime contract.
 
 ## Install On Another Environment
 
-If you want to build a distributable wheel in one environment and install it in another:
+For an environment that only serves existing indexes, see [MCP-only wheel installation](documentation/installation.md#install-the-mcp-only-wheel). To build and install the full wheel, follow these steps.
 
 1. Build the wheel from the project root:
 

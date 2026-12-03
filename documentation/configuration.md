@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-10-04
-- Version: v2.5
+- Last Updated: 2026-12-03
+- Version: v2.6
 
 ## Change Log
+- 2026-12-03 | v2.6 | Clarified how the crawler preserves the configured seed query during navigation and linked the seed's scope rules. Clarified runtime file settings and linked the tracked configuration example.
 - 2026-10-04 | v2.5 | Clarified that crawl-time vectorization is opt-in and that standalone vectorization remains available.
 - 2026-07-29 | v2.3 | Documented proxy-backed, authenticated PDF download behavior.
 - 2026-07-19 | v2.2 | Clarified that PDF handling is automatic and applies to both `.pdf` URLs and `application/pdf` responses, including targeted reindexing.
@@ -59,7 +60,7 @@ MCP_SERVER_NAME=docs-mcp
 ```
 
 ### Site Configuration
-`config/sites.yaml` contains a `sites` list. Each site entry should define:
+`config/sites.yaml` contains a `sites` list. Each site entry must include `name`, `url`, and `auth_required`. Set `index_file` for crawling and serving content, and set `session_file` when the site requires authentication. The following settings are available:
 - `name`: display name used by the CLI and MCP tools
 - `url`: the site root or base URL
 - `auth_required`: `true` or `false`
@@ -67,7 +68,7 @@ MCP_SERVER_NAME=docs-mcp
 - `playwright.browser`: browser engine: `chromium` (default), `firefox`, or `webkit`
 - `playwright.launch`: optional safe launch settings: `channel`, `executable_path`, `proxy`, `timeout`, `slow_mo`, and `args`
 - `playwright.context`: optional context settings: `viewport`, `user_agent`, `locale`, `timezone_id`, `color_scheme`, `device_scale_factor`, `is_mobile`, `has_touch`, `java_script_enabled`, `accept_downloads`, `extra_http_headers`, `geolocation`, and `permissions`
-- `crawl.start_url`: crawl entry point
+- `crawl.start_url` sets the crawl entry point and the scope for link discovery and selected-page reindexing. See [Crawl Behavior](crawling.md#crawl-behavior) for file and directory seed matching.
 - `crawl.max_depth`: breadth-first crawl depth
 - `crawl.delay_seconds`: pause between page fetches; must be a finite number greater than or equal to 0
 - `crawl.start_delay_seconds`: headful-only pause after the start page loads, before crawling begins; must be a finite number greater than or equal to 0
@@ -79,7 +80,7 @@ MCP_SERVER_NAME=docs-mcp
 - `crawl.allow_patterns`: optional allow-list glob patterns
 - `crawl.deny_patterns`: optional deny-list glob patterns
 - `index_file`: SQLite database path for the site index
-- `search_engine`: per-site search mode. Default: `hybrid`. Use `keyword` to disable vector lookup entirely, `vector` for vector-only semantic search, or `hybrid` to merge keyword and vector results.
+- `search_engine` defaults to `hybrid`. Use `keyword` for keyword search, `vector` to try vector search first and fall back to keyword results, or `hybrid` to merge results from both sources.
 - `crawl.start_url`: defaults to `url` when omitted in the crawler.
 - `crawl.max_depth`: defaults to `3` in the crawler.
 - `crawl.delay_seconds`: defaults to `1.0` in the crawler.
@@ -194,17 +195,17 @@ sites:
 - `--pages` and `--pages-file` are crawl CLI inputs, not site configuration keys.
 
 ### Local Vector Sidecar Notes
-- `search_engine: keyword` keeps the site on keyword-only search, `search_engine: vector` uses the vector sidecar only, and `search_engine: hybrid` combines both.
+- See the [MCP search contract](mcp-server.md#search-contract) for mode selection, fallback, and errors.
 - By default, `docmcp-crawl` writes only the keyword SQLite index. Add `--vectorize` to rebuild the optional vector sidecar after a successful crawl.
 - Build or refresh the local vector sidecar explicitly with `docmcp-vectorize --site "<Site Name>"` or `docmcp-crawl --vectorize --site "<Site Name>"` after crawling.
 - The vectorizer reads the existing `index_file`, chunks page Markdown deterministically, generates FastEmbed embeddings, and rewrites the configured `vector_index_file`.
 - The sidecar format is versioned; `docmcp-vectorize` rewrites it atomically with the current header and metadata schema, and older sidecars degrade to keyword search until they are rebuilt.
 - Stale-sidecar validation uses durable crawl fingerprints from the source content hash and crawl timestamp, not the filesystem modification time of either database file.
-- Install the vector backend with `pip install sqlite-vec fastembed` if you are running from source. The packaged project now declares both dependencies as runtime requirements.
+- The full and MCP-only wheels both declare `sqlite-vec` and FastEmbed as runtime dependencies. For a source checkout, install `requirements-dev.txt`.
 - Changing `vectorizer.embedding_model` changes the vector space and requires rebuilding the sidecar.
 - `docmcp-vectorize --debug` enables chunk-level vectorizer diagnostics; normal runs stay at page-level progress.
 - When `docmcp-crawl --debug --vectorize` runs the vectorizer immediately after a successful crawl, that debug mode is inherited.
-- There is no page-only vector update path yet; refreshing vector search still requires rebuilding the full sidecar from the crawl index.
+- Refreshing vector search rebuilds the full sidecar from the crawl index.
 - To inspect the vector tables with `sqlite3`, use a shell that supports extension loading, open `index/<site>.vec.db`, and load the platform-appropriate `vec0` library before running `.tables`:
   - `sqlite3 index/<site>.vec.db`
   - `.load <path-to-sqlite_vec>/vec0.<platform-extension>` where the platform-specific filename is `vec0.dylib` on macOS, `vec0.so` on Linux, or `vec0.dll` on Windows
@@ -214,7 +215,7 @@ sites:
 - Workspace `.env` values are only used for config resolution; loading config does not mutate process env.
 - `CONFIG_FILE` can override the default config path.
 - Relative `CONFIG_FILE`, `session_file`, `index_file`, and `vector_index_file` values should be interpreted from `DOC_MCP_HOME` or the process working directory.
-- `crawl.start_url` is used as the initial crawl seed and is preserved exactly as configured, including any query string.
+- The crawler uses `crawl.start_url` for initial navigation and preserves its query string even when `crawl.ignore_query_links` is enabled.
 - `crawl.redirect_policy: requested` stores the original requested URL when a page redirects, while `skip` leaves redirected pages out of the index but still crawls the loaded page and discovers links from it.
 - `crawl.start_delay_seconds` only applies in headful mode; headless runs ignore it. When it is used, the crawl starts from the page that is open when the pause ends.
 - `crawl.ignore_query_links: true` skips discovered links that contain a query string, while `false` allows them to be crawled and indexed as distinct URLs.
@@ -225,6 +226,6 @@ sites:
 
 ## References
 - [src/docmcp/config/loader.py](../src/docmcp/config/loader.py)
-- [config/sites.yaml](../config/sites.yaml)
+- [Example site configuration](../config/sites.yaml.example)
 - [config/sites.yaml.example](../config/sites.yaml.example)
 - [.env.example](../.env.example)

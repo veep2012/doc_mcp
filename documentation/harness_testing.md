@@ -5,11 +5,12 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-08-15
-- Last Updated: 2026-08-16
-- Version: v2.8
+- Last Updated: 2026-12-03
+- Version: v3.1
 - Related Tickets: veep2012/doc_mcp#14, veep2012/doc_mcp#2
 
 ## Change Log
+- 2026-12-03 | v3.1 | Corrected wheel filenames in the setup example and aligned packaging and CI guidance with the harness and test workflow. Corrected the scope of request-corpus validation.
 - 2026-08-16 | v3.0 | Documented the required `notifications/initialized` handshake, notification no-response behavior, redacted nonblocking stderr artifact handling, deadline-bound partial-response handling, source/vector fixture integrity preflight, container-runtime precedence, deterministic fixture index/sidecar regeneration, actual checked-in corpus coverage, end-to-end MCP-only wheel rewrite verification, collision-resistant artifact directories, explicit vector embedding-model mismatch diagnostics, and CI validation of the real MCP-only wheel metadata.
 - 2026-08-15 | v1.9 | Documented recursive credential redaction, corrected direct source-tree invocation and optional requirements configuration, and synchronized harness scenario coverage.
 
@@ -39,11 +40,11 @@ Explain how to run the packaged-version harness that sends one stable MCP reques
 - **Allowlist**: Dot-separated response paths removed before comparison because their differences are expected. Paths may traverse object keys, list indexes, and JSON-encoded tool text.
 
 ## Background / Context
-The harness validates installed wheels rather than importing the working tree. It starts one isolated container for each wheel, installs the wheel into that container, sends the same newline-delimited MCP JSON-RPC requests to both servers, and compares the parsed responses in request order. The corpus sends `initialize`, then the MCP-required `notifications/initialized` notification without an `id`; the runner does not wait for or compare a response for that notification. The fixture is mounted read-only, and no production configuration or credentials are needed.
+The harness validates installed wheels. With a requirements profile, it installs each wheel at image build time and starts one isolated container per image. When no profile is available, each container installs its wheel at startup. Both servers receive the same newline-delimited MCP JSON-RPC requests, and the runner compares parsed responses in request order. The corpus sends `initialize`, then the MCP-required `notifications/initialized` notification without an `id`. The runner continues immediately after sending the notification. The fixture is mounted read-only and uses sanitized data.
 
 ## Requirements
 ### Functional Requirements
-- FR-1: The baseline and current wheel paths must point to existing `.whl` files.
+- FR-1: The baseline and current wheel paths must point to existing `.whl` files with valid wheel filenames.
 - FR-2: The fixture must contain valid `config/sites.yaml`, non-empty readable SQLite indexes containing pages, valid vector sidecars for hybrid/vector sites, and a local `mcp_requests.json` copied from the tracked example.
 - FR-3: The request corpus must include `initialize`, a response-free `notifications/initialized` notification immediately afterward, `get_version`, and at least three `search_docs` calls; the fixture's hybrid/vector configuration must exercise the vector backend.
 - FR-4: The harness must fail on malformed responses, startup failures, timeouts, unavailable runtimes, and non-allowlisted response differences.
@@ -118,15 +119,13 @@ The harness uses `requirements-mcp.txt` and installs either target wheel with
 fixture uses hybrid search and must exercise vector lookup, but it excludes
 crawler-only packages such as Playwright, markdownify, and pypdf.
 
-Obtain the baseline wheel from a release artifact, previous build, or another checked-out revision. Keep both wheels in a directory accessible to the harness. For example:
+Obtain the baseline wheel from a release artifact, previous build, or another checked-out revision. Keep its original filename so pip can read the distribution, version, and compatibility tags. For the checked-in 1.1.4 baseline and 1.1.5 current configuration, copy the baseline wheel into `dist/` alongside the current wheel produced by `make wheel`.
 
 ```bash
-mkdir -p /tmp/docmcp-harness-wheels
-cp dist/doc_mcp-*.whl /tmp/docmcp-harness-wheels/current.whl
-cp /path/to/baseline/doc_mcp-*.whl /tmp/docmcp-harness-wheels/baseline.whl
+cp /path/to/baseline/doc_mcp_no_crawler-1.1.4-py3-none-any.whl dist/
 ```
 
-The filenames do not need to be named `baseline.whl` and `current.whl`; the environment file may point directly to the generated names.
+For other versions or directories, set the two wheel paths to the exact filenames in use.
 
 ### 3. Create the local fixture index
 
@@ -170,8 +169,8 @@ cp .env-harness .env-harness.local
 Example configuration:
 
 ```dotenv
-HARNESS_BASELINE_WHEEL=/tmp/docmcp-harness-wheels/baseline.whl
-HARNESS_CURRENT_WHEEL=/tmp/docmcp-harness-wheels/current.whl
+HARNESS_BASELINE_WHEEL=dist/doc_mcp_no_crawler-1.1.4-py3-none-any.whl
+HARNESS_CURRENT_WHEEL=dist/doc_mcp_no_crawler-1.1.5-py3-none-any.whl
 HARNESS_FIXTURE_DIR=tests/fixtures/harness
 HARNESS_ARTIFACT_DIR=artifacts/harness
 HARNESS_IMAGE=docmcp-harness
@@ -259,11 +258,11 @@ Do not allowlist an entire response, tool result, or error object to make a fail
 
 Each request in the local `mcp_requests.json` must be a JSON object containing `jsonrpc: "2.0"` and a `method`; normal requests contain an `id`, while notifications do not. Start from the tracked `mcp_requests.json.example` when creating or updating the local corpus. The validator requires:
 
-- one `initialize` request;
-- one `notifications/initialized` notification immediately after `initialize`, without an ID;
-- one `tools/call` request for `get_version`;
+- an `initialize` request, with the first `notifications/initialized` notification immediately after the first `initialize`;
+- at least one `tools/call` request for `get_version`;
 - at least three `tools/call` requests for `search_docs`;
-- valid request IDs on every non-notification entry and valid methods on every entry.
+- a method on every entry and an object for `params` when provided;
+- an `id` field on each request and no `id` field on notifications.
 
 The fixture configuration must resolve successfully. Every configured `index_file` must be a non-empty readable SQLite database containing pages. Each hybrid/vector site must also have its resolved `.vec.db` sidecar with matching source metadata, the supported sidecar schema, the configured embedding model, and non-empty vector records; otherwise preflight fails instead of allowing an always-fallback comparison. If the sidecar was built with a different embedding model, the preflight error identifies both the sidecar and configured models and instructs the operator to rebuild it. The fixture should include success, empty-result, and error behavior so a version change cannot silently break only one response class.
 
@@ -310,7 +309,7 @@ sed -n '1,240p' artifacts/harness/<timestamp>/diff.json
 
 Common failure categories are:
 
-- **Wheel validation**: a path is missing, not a file, or does not end in `.whl`.
+- **Wheel validation**: a path is missing, not a file, or does not end in `.whl`. Pip checks the wheel filename during installation.
 - **Fixture validation**: `sites.yaml`, an index, or the request corpus is missing or invalid.
 - **Runtime unavailable**: the selected Podman/Docker executable is not on `PATH`.
 - **Stale harness containers**: interrupted runs are cleaned automatically on the next run using the dedicated `docmcp.harness=true` label; unrelated containers are not removed.
@@ -332,7 +331,7 @@ CONTAINER_BIN=docker make harness
 
 The repository’s general CI test command uses Docker for smoke tests. The harness should use the same runtime unless the CI job explicitly provisions another supported runtime. Do not upload `.env-harness` when it contains machine-specific paths; upload only the redacted artifact directory when diagnostics are needed.
 
-CI also runs `make wheel` and inspects the generated `doc_mcp_no_crawler-*.whl` before tests. The check requires the MCP distribution name and pinned MCP dependency, and rejects Playwright or crawler dependencies. This complements the pytest-level synthetic and repository-built wheel installation tests.
+The checked-in [CI workflow](../.github/workflows/ci.yml) runs `make test` with Docker. The packaging tests build and rewrite a repository wheel, check the MCP-only metadata against `requirements-mcp.txt`, install the wheel, and run `docmcp-server --version`. Run the comparison harness explicitly when you have both release artifacts and a prepared fixture.
 
 ## Security / Permissions
 
