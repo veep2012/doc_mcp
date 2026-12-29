@@ -5,11 +5,12 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-08-15
-- Last Updated: 2026-12-03
-- Version: v3.1
+- Last Updated: 2026-12-29
+- Version: v3.2
 - Related Tickets: veep2012/doc_mcp#14, veep2012/doc_mcp#2
 
 ## Change Log
+- 2026-12-29 | v3.2 | Updated current wheel references to 1.1.6.
 - 2026-12-03 | v3.1 | Corrected wheel filenames in the setup example and aligned packaging and CI guidance with the harness and test workflow. Corrected the scope of request-corpus validation.
 - 2026-08-16 | v3.0 | Documented the required `notifications/initialized` handshake, notification no-response behavior, redacted nonblocking stderr artifact handling, deadline-bound partial-response handling, source/vector fixture integrity preflight, container-runtime precedence, deterministic fixture index/sidecar regeneration, actual checked-in corpus coverage, end-to-end MCP-only wheel rewrite verification, collision-resistant artifact directories, explicit vector embedding-model mismatch diagnostics, and CI validation of the real MCP-only wheel metadata.
 - 2026-08-15 | v1.9 | Documented recursive credential redaction, corrected direct source-tree invocation and optional requirements configuration, and synchronized harness scenario coverage.
@@ -119,7 +120,7 @@ The harness uses `requirements-mcp.txt` and installs either target wheel with
 fixture uses hybrid search and must exercise vector lookup, but it excludes
 crawler-only packages such as Playwright, markdownify, and pypdf.
 
-Obtain the baseline wheel from a release artifact, previous build, or another checked-out revision. Keep its original filename so pip can read the distribution, version, and compatibility tags. For the checked-in 1.1.4 baseline and 1.1.5 current configuration, copy the baseline wheel into `dist/` alongside the current wheel produced by `make wheel`.
+Obtain the baseline wheel from a release artifact, previous build, or another checked-out revision. Keep its original filename so pip can read the distribution, version, and compatibility tags. For the checked-in 1.1.4 baseline and 1.1.6 current configuration, copy the baseline wheel into `dist/` alongside the current wheel produced by `make wheel`.
 
 ```bash
 cp /path/to/baseline/doc_mcp_no_crawler-1.1.4-py3-none-any.whl dist/
@@ -170,7 +171,7 @@ Example configuration:
 
 ```dotenv
 HARNESS_BASELINE_WHEEL=dist/doc_mcp_no_crawler-1.1.4-py3-none-any.whl
-HARNESS_CURRENT_WHEEL=dist/doc_mcp_no_crawler-1.1.5-py3-none-any.whl
+HARNESS_CURRENT_WHEEL=dist/doc_mcp_no_crawler-1.1.6-py3-none-any.whl
 HARNESS_FIXTURE_DIR=tests/fixtures/harness
 HARNESS_ARTIFACT_DIR=artifacts/harness
 HARNESS_IMAGE=docmcp-harness

@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-12-03
-- Version: v1.9
+- Last Updated: 2026-12-29
+- Version: v1.10
 
 ## Change Log
+- 2026-12-29 | v1.10 | Updated the MCP-only wheel example to 1.1.6.
 - 2026-12-03 | v1.9 | Added MCP-only wheel installation and clarified virtual environment selection, installed commands, and the development lockfile's Python requirement.
 - 2026-07-05 | v1.8 | Replaced the Playwright Chromium setup command with the dependency-installing `--with-deps chromium` form in the local and installed setup flows.
 - 2026-05-20 | v1.7 | Aligned source-tree and installed command guidance with the current CLI wrappers and version/help behavior.
@@ -157,7 +158,7 @@ docmcp-server
 After creating `.venv` in the source checkout, run `make wheel` to build the full and MCP-only wheels. Copy the `doc_mcp_no_crawler` wheel to the target environment. Keep the original filename and substitute the version you built in these commands.
 
 ```bash
-python -m pip install /path/to/doc_mcp_no_crawler-1.1.5-py3-none-any.whl
+python -m pip install /path/to/doc_mcp_no_crawler-1.1.6-py3-none-any.whl
 docmcp-server --version
 ```
 
