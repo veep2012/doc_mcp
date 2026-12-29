@@ -9,10 +9,10 @@
 - Version: v1.0
 
 ## Change Log
-- 2026-12-29 | v1.0 | Defined automated vulnerability remediation, unsafe-input rejection, and publication boundary scenarios.
+- 2026-12-29 | v1.0 | Defined automated vulnerability remediation, unsafe-input rejection, partial repair, patch versioning, and in-place continuation of an open PR.
 
 ## Purpose
-Verify that scheduled dependency maintenance proposes only narrowly scoped, tested security updates and never updates main.
+Verify that scheduled dependency maintenance proposes only narrowly scoped, tested security updates and never updates main or hides unresolved advisories.
 
 ## Scope
 - In scope: audit interpretation, synchronized pin changes, plan validation, and publication guardrails.
@@ -24,32 +24,32 @@ Verify that scheduled dependency maintenance proposes only narrowly scoped, test
 - Action: Interpret clean results or multiple advisories with available fixed versions.
 - Expected result: No changes for a healthy lock; choose a conservative published fixed version for each affected dependency and preserve unrelated pins, comments, and line endings.
 
-### TS-DM-002: Incomplete or unsupported audit
-- Preconditions: A package is skipped, missing, duplicated, mismatched, or has an advisory without a supported newer fixed version.
-- Action: Generate the proposed update plan.
-- Expected result: Fail closed; do not publish a partial or speculative repair.
+### TS-DM-002: Incomplete audit or partial repair
+- Preconditions: Some packages have no supported newer fix, while others can be fixed; alternately, audit coverage is missing, duplicated, skipped, mismatched, or malformed.
+- Action: Generate the proposed update plan and verify a fresh exact-lock candidate audit.
+- Expected result: Repair only fully fixable packages and explicitly retain all advisory IDs on unchanged, unfixable packages. Reject new advisory IDs and any residual advisory on an updated package. Fail closed on an invalid/incomplete audit, unsafe candidate, or no available repair.
 
 ### TS-DM-003: Strict plan and synchronized manifests
 - Preconditions: All three manifests contain only exact numeric pins, blank lines, and comments, with direct pins matching the lock.
 - Action: Apply a plan bound to the checked-out main commit, including a dependency shared across manifests and a transitive dependency.
-- Expected result: Only existing versions increase; direct pins remain synchronized and unrelated bytes are unchanged. Reject stale, malformed, downgraded, unknown, or injected plan contents and inconsistent manifests.
+- Expected result: Only existing dependency versions increase; direct pins remain synchronized and unrelated bytes are unchanged. Bump the package patch version once and synchronize harness, contract, and documentation references. Reject stale, malformed, downgraded, unknown, or injected plan contents and inconsistent manifests.
 
 ### TS-DM-004: Publication boundary
 - Preconditions: A validated candidate has passed dependency installation, audit, and the complete test entry point; the publisher is mocked.
 - Action: Publish using the scoped GitHub App identity.
-- Expected result: Stale main or an existing open maintenance PR blocks publication. A successful publication creates a commit with only changed manifests, a distinct maintenance branch, and a PR targeting main; it never updates main, merges, or releases. No candidate code is executed in the publication job.
+- Expected result: Stale main, unexpected PR identity/head, or overlapping base changes block publication. A new repair creates one App branch/PR targeting main. Further repairs fast-forward that same branch, preserving its patch version and previous repairs; non-overlapping main changes are incorporated and the entire candidate revalidated. Only allowed manifest and version-reference files change. Never update main, force-push, merge a PR, or release. No candidate code is executed in the publication job.
 
 ### Automated Test Mapping
 | Scenario | Automated verification |
 | --- | --- |
-| TS-DM-001 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_audit_clean_and_repairs` |
-| TS-DM-002 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_audit_fails_closed` |
-| TS-DM-003 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_plan_and_manifest_validation` |
-| TS-DM-004 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_publish_guards`, `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_publish_only_allowed_files`, `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_main_advances_before_publication` |
+| TS-DM-001 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_audit_clean_and_partial_repairs` |
+| TS-DM-002 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_audit_fails_closed`, `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_candidate_audit` |
+| TS-DM-003 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_plan_and_manifest_validation`, `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_open_pr_keeps_release_version` |
+| TS-DM-004 | `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_publish_guards`, `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_publish_new_and_existing`, `tests/test_dependency_maintenance.py::DependencyMaintenanceTests::test_resolve_files_conflict` |
 
 ## Edge Cases
 - A newer version may be incompatible with other pins or unavailable for this platform. The validation job must fail rather than widen remediation automatically.
-- An existing open maintenance PR is left for the owner to review; the automation does not force-push or close it.
+- An existing open maintenance PR accumulates later fixes at the same version. Its branch is never force-pushed and its PR is never closed or merged by the worker.
 - The live App write path is verified separately through the protected main workflow after owner approval.
 
 ## References

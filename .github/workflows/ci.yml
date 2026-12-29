@@ -29,12 +29,14 @@ jobs:
           cache: pip
 
       - name: Create virtual environment
+        id: venv
         run: make local-venv
 
       - name: Audit dependencies
         run: make audit
 
       - name: Run tests
+        if: ${{ !cancelled() && steps.venv.outcome == 'success' }}
         run: SMOKE_KEEP_ARTIFACTS=1 CONTAINER_BIN=docker make test
 
       - name: Upload smoke artifacts
