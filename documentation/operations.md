@@ -5,10 +5,11 @@
 - Owner: Documentation Maintainers
 - Reviewers: Repository maintainers
 - Created: 2026-04-24
-- Last Updated: 2026-12-03
-- Version: v1.4
+- Last Updated: 2026-12-29
+- Version: v1.5
 
 ## Change Log
+- 2026-12-29 | v1.5 | Documented isolated dependency vulnerability maintenance and owner-only merge.
 - 2026-12-03 | v1.4 | Documented append-or-refresh crawl behavior and the files needed to preserve search state.
 - 2026-05-24 | v1.3 | Documented the optional crawl-and-vectorize chain, the standalone vectorizer debug behavior, and the inherited `--debug` path for chained crawl/vectorize runs.
 - 2026-04-25 | v1.1 | Updated implementation references for package entry points.
@@ -58,12 +59,21 @@ Describe the day-to-day operational workflow for refreshing a site, rebuilding i
 MCP_LOG_LEVEL=DEBUG docmcp-server
 ```
 
+### Dependency Security Maintenance
+- The **Valya dependency maintenance** workflow audits the locked dependencies daily from the protected main branch. A manual dispatch defaults to dry-run (no publication).
+- A complete audit with known fixes produces a plan using only existing numeric version pins. Direct dependencies are synchronized in `requirements.txt`, `requirements-mcp.txt`, and `requirements.lock`. No package additions, removals, speculative upgrades, or version/release changes are allowed.
+- A separate, read-only job installs the proposed pins, runs dependency consistency checks, `make audit` and `make test`. Any failure prevents publication. Skipped, incomplete, unsupported, or unfixable audit results require manual investigation.
+- The publication job runs only after successful validation, and only on an explicitly enabled manual dispatch from main or on scheduled runs after the owner sets the repository variable `VALYA_ENABLE_AUTO_PUBLISH=true`. Leave this variable unset until the first App-authored PR has been independently reviewed; scheduled audits and candidate validation still operate without it. It uses the protected `dependency-maintenance` environment with the repository-scoped App token. It reconstructs the manifest changes from the same base commit and validated plan; it does not install or execute proposed dependencies.
+- Publication checks main has not advanced and no maintenance PR is open. It creates a separate `valya/dependency-maintenance-<run>-<attempt>` branch and opens a PR for owner review. No merge, direct update to main, release, or App settings changes are permitted.
+- Review workflow summaries and CI results in GitHub Actions. An incompatible update, unavailable fixed version, or new vulnerability without a fix is a manual maintenance case. Pause by disabling this workflow; do not bypass the protected environment or main ruleset.
+
 ## Edge Cases
 - If a session file is missing, the next crawl run may need a fresh authentication step.
 - If an index is deleted, search results disappear until the crawler repopulates it.
 - If logging output is hard to read on Windows, use a UTF-8 capable terminal.
 
 ## References
+- [Dependency maintenance scenarios](./test_scenarios/dependency_maintenance.md)
 - [Example site configuration](../config/sites.yaml.example)
 - [auth_cli.py](../auth_cli.py)
 - [crawl_cli.py](../crawl_cli.py)
