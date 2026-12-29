@@ -1,0 +1,189 @@
+name: Valya dependency maintenance
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Open an App-authored PR after all candidate checks pass
+        type: boolean
+        required: false
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/dependency-maintenance.yml'
+      - 'scripts/dependency_maintenance.py'
+      - 'tests/test_dependency_maintenance.py'
+
+permissions: {}
+concurrency:
+  group: dependency-maintenance-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  verify-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest tests.test_dependency_maintenance -v
+
+  plan:
+    needs: verify-policy
+    if: github.repository == 'veep2012/doc_mcp' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      plan_sha: ${{ steps.plan.outputs.plan_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Audit the exact lock without installing project dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install 'pip-audit==2.10.1'
+          rc=0
+          python -m pip_audit --disable-pip --no-deps -r requirements.lock --format json --output "$RUNNER_TEMP/audit.json" || rc=$?
+          if [[ "$rc" != 0 && "$rc" != 1 ]]; then exit "$rc"; fi
+          test -s "$RUNNER_TEMP/audit.json"
+          printf "%s\n" "$rc" > "$RUNNER_TEMP/audit-exit-code"
+      - name: Preserve audit evidence even if no safe repair exists
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-audit
+          path: ${{ runner.temp }}/audit.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Build exact-pin security plan
+        id: plan
+        run: |
+          python scripts/dependency_maintenance.py plan --audit "$RUNNER_TEMP/audit.json" --audit-exit-code "$(cat "$RUNNER_TEMP/audit-exit-code")" --output "$RUNNER_TEMP/plan.json" --github-output "$GITHUB_OUTPUT"
+      - name: Upload immutable candidate plan
+        id: upload
+        if: steps.plan.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-plan
+          path: ${{ runner.temp }}/plan.json
+          if-no-files-found: error
+          retention-days: 7
+
+  test-candidate:
+    needs: plan
+    if: needs.plan.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
+      - name: Verify immutable plan digest
+        shell: bash
+        env:
+          PLAN_SHA: ${{ needs.plan.outputs.plan_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PLAN_SHA" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$PLAN_SHA" "$RUNNER_TEMP/candidate/plan.json" | sha256sum --check --strict
+      - name: Apply the verified plan
+        run: python scripts/dependency_maintenance.py apply --plan "$RUNNER_TEMP/candidate/plan.json"
+      - name: Install candidate dependencies
+        run: make local-venv
+      - name: Check dependency compatibility
+        run: .venv/bin/python -m pip check
+      - name: Audit candidate
+        run: make audit
+      - name: Run complete test suite
+        run: SMOKE_KEEP_ARTIFACTS=1 CONTAINER_BIN=docker make test
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: candidate-smoke-artifacts
+          path: .local/smoke
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    needs: [plan, test-candidate]
+    if: >-
+      github.repository == 'veep2012/doc_mcp' &&
+      github.ref == 'refs/heads/main' &&
+      needs.plan.outputs.has_changes == 'true' &&
+      needs.test-candidate.result == 'success' &&
+      ((github.event_name == 'schedule' && vars.VALYA_ENABLE_AUTO_PUBLISH == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish == true))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment: dependency-maintenance
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
+      - name: Verify immutable plan digest
+        shell: bash
+        env:
+          PLAN_SHA: ${{ needs.plan.outputs.plan_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PLAN_SHA" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$PLAN_SHA" "$RUNNER_TEMP/candidate/plan.json" | sha256sum --check --strict
+      - name: Mint repository-scoped App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          app-id: ${{ vars.VALYA_APP_ID }}
+          private-key: ${{ secrets.VALYA_APP_PRIVATE_KEY }}
+          owner: veep2012
+          repositories: doc_mcp
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Publish only validated exact-pin changes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          test "$APP_SLUG" = 'valya-dependency-maintainer'
+          gh api /installation/repositories --paginate --slurp |
+            jq -e '([.[].repositories[].full_name] == ["veep2012/doc_mcp"])' >/dev/null
+          python3 -I scripts/dependency_maintenance.py publish --plan "$RUNNER_TEMP/candidate/plan.json" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
